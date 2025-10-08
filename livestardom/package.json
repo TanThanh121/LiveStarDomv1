@@ -22,6 +22,7 @@
     "cors": "",
     "dotenv": "^17.2.2",
     "express": "",
+    "express-validator": "^7.2.1",
     "faker": "^6.6.6",
     "jsonwebtoken": "",
     "mongoose": "^8.18.0",
