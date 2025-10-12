@@ -28,9 +28,11 @@ const connectDB = async () => {
 
 // Routes
 const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/users');
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

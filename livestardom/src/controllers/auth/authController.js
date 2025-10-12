@@ -1,15 +1,13 @@
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const { validationResult } = require('express-validator');
-const User = require('../../models/User');
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const { validationResult } = require("express-validator");
+const User = require("../../models/User");
 
 // Tạo JWT token
 const generateToken = (userId) => {
-  return jwt.sign(
-    { userId },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRE || '7d' }
-  );
+  return jwt.sign({ userId }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRE || "7d",
+  });
 };
 
 // Đăng ký
@@ -20,8 +18,8 @@ const register = async (req, res) => {
     if (!errors.isEmpty()) {
       return res.status(400).json({
         success: false,
-        message: 'Dữ liệu không hợp lệ',
-        errors: errors.array()
+        message: "Dữ liệu không hợp lệ",
+        errors: errors.array(),
       });
     }
 
@@ -29,28 +27,25 @@ const register = async (req, res) => {
 
     // Kiểm tra user đã tồn tại
     const existingUser = await User.findOne({
-      $or: [{ email }, { username }]
+      $or: [{ email }, { username }],
     });
 
     if (existingUser) {
       return res.status(400).json({
         success: false,
-        message: existingUser.email === email 
-          ? 'Email đã được sử dụng' 
-          : 'Username đã được sử dụng'
+        message:
+          existingUser.email === email
+            ? "Email đã được sử dụng"
+            : "Username đã được sử dụng",
       });
     }
 
-    // Mã hóa password
-    const saltRounds = parseInt(process.env.BCRYPT_ROUNDS) || 12;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-
-    // Tạo user mới
+    // Tạo user mới (không hash password ở đây vì User model sẽ tự hash)
     const newUser = new User({
       username,
       email,
-      password: hashedPassword,
-      displayName: displayName || username
+      password, // Để password thô, User model sẽ tự hash
+      displayName: displayName || username,
     });
 
     await newUser.save();
@@ -66,24 +61,23 @@ const register = async (req, res) => {
       displayName: newUser.displayName,
       avatar: newUser.avatar,
       isStreamer: newUser.isStreamer,
-      role: newUser.role
+      role: newUser.role,
     };
 
     res.status(201).json({
       success: true,
-      message: 'Đăng ký thành công',
+      message: "Đăng ký thành công",
       data: {
         user: userResponse,
-        token
-      }
+        token,
+      },
     });
-
   } catch (error) {
-    console.error('Register error:', error);
+    console.error("Register error:", error);
     res.status(500).json({
       success: false,
-      message: 'Lỗi server khi đăng ký',
-      error: error.message
+      message: "Lỗi server khi đăng ký",
+      error: error.message,
     });
   }
 };
@@ -96,8 +90,8 @@ const login = async (req, res) => {
     if (!errors.isEmpty()) {
       return res.status(400).json({
         success: false,
-        message: 'Dữ liệu không hợp lệ',
-        errors: errors.array()
+        message: "Dữ liệu không hợp lệ",
+        errors: errors.array(),
       });
     }
 
@@ -105,25 +99,36 @@ const login = async (req, res) => {
 
     // Tìm user theo email hoặc username
     const user = await User.findOne({
-      $or: [
-        { email: login.toLowerCase() },
-        { username: login }
-      ]
-    }).select('+password'); // Bao gồm password để so sánh
+      $or: [{ email: login.toLowerCase() }, { username: login }],
+    }).select("+password"); // Bao gồm password để so sánh
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Email/Username hoặc mật khẩu không đúng'
+        message: "Email/Username hoặc mật khẩu không đúng",
       });
     }
 
     // Kiểm tra password
+    console.log("Login:", login);
+    console.log("Password from request:", password);
+    console.log("Password length:", password.length);
+    console.log("Password chars:", password.split('').map(c => c + '(' + c.charCodeAt(0) + ')').join(','));
+    console.log("Stored password:", user.password);
+
     const isPasswordValid = await bcrypt.compare(password, user.password);
+    console.log("Password comparison result:", isPasswordValid);
+    
+    // Test với password trim
+    const trimmedPassword = password.trim();
+    console.log("Trimmed password:", trimmedPassword);
+    const isPasswordValidTrimmed = await bcrypt.compare(trimmedPassword, user.password);
+    console.log("Trimmed password comparison result:", isPasswordValidTrimmed);
+
     if (!isPasswordValid) {
       return res.status(401).json({
         success: false,
-        message: 'Email/Username hoặc mật khẩu không đúng'
+        message: "Email/Username hoặc mật khẩu không đúng",
       });
     }
 
@@ -131,7 +136,7 @@ const login = async (req, res) => {
     if (!user.isActive) {
       return res.status(401).json({
         success: false,
-        message: 'Tài khoản đã bị khóa'
+        message: "Tài khoản đã bị khóa",
       });
     }
 
@@ -151,24 +156,23 @@ const login = async (req, res) => {
       avatar: user.avatar,
       isStreamer: user.isStreamer,
       role: user.role,
-      isVerified: user.isVerified
+      isVerified: user.isVerified,
     };
 
     res.status(200).json({
       success: true,
-      message: 'Đăng nhập thành công',
+      message: "Đăng nhập thành công",
       data: {
         user: userResponse,
-        token
-      }
+        token,
+      },
     });
-
   } catch (error) {
-    console.error('Login error:', error);
+    console.error("Login error:", error);
     res.status(500).json({
       success: false,
-      message: 'Lỗi server khi đăng nhập',
-      error: error.message
+      message: "Lỗi server khi đăng nhập",
+      error: error.message,
     });
   }
 };
@@ -177,11 +181,11 @@ const login = async (req, res) => {
 const getMe = async (req, res) => {
   try {
     const user = await User.findById(req.userId);
-    
+
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'Không tìm thấy user'
+        message: "Không tìm thấy user",
       });
     }
 
@@ -196,22 +200,21 @@ const getMe = async (req, res) => {
       role: user.role,
       isVerified: user.isVerified,
       followers: user.followers,
-      following: user.following
+      following: user.following,
     };
 
     res.status(200).json({
       success: true,
       data: {
-        user: userResponse
-      }
+        user: userResponse,
+      },
     });
-
   } catch (error) {
-    console.error('GetMe error:', error);
+    console.error("GetMe error:", error);
     res.status(500).json({
       success: false,
-      message: 'Lỗi server khi lấy thông tin user',
-      error: error.message
+      message: "Lỗi server khi lấy thông tin user",
+      error: error.message,
     });
   }
 };
@@ -219,5 +222,5 @@ const getMe = async (req, res) => {
 module.exports = {
   register,
   login,
-  getMe
+  getMe,
 };
