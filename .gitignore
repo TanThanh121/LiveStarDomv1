@@ -44,3 +44,4 @@ coverage/
 *.swo
 .DS_Store
 Thumbs.db
+local/
