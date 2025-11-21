@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Create Channel - Livestardom</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main class="container">
+      <h1>Create Channel</h1>
+      <div class="card">
+        <label>Tên kênh</label>
+        <input id="name" placeholder="Kênh Demo" />
+        <label>Custom URL</label>
+        <input id="url" placeholder="kenh-demo" />
+        <label>Mô tả</label>
+        <textarea id="desc" placeholder="Mô tả"></textarea>
+        <label>Category</label>
+        <input id="category" placeholder="gaming" />
+        <button id="btn-create" class="primary">Tạo kênh</button>
+        <div id="links" style="margin-top:8px"></div>
+        <pre id="out"></pre>
+      </div>
+    </main>
+    <script src="/common.js"></script>
+    <script src="/utils.js"></script>
+    <script src="/channel-create.js"></script>
+    <script>renderNav('create');</script>
+  </body>
+  </html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Edit Channel - Livestardom</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main class="container">
+      <h1>Edit Channel</h1>
+      <div class="card">
+        <p>Dán `id` kênh vào query ?id=... hoặc nhập bên dưới.</p>
+        <label>ID</label>
+        <input id="id" placeholder="_id" />
+        <button id="btn-load" class="primary" style="margin-top:8px">Tải thông tin</button>
+        <hr />
+        <label>Tên kênh</label>
+        <input id="name" />
+        <label>Custom URL</label>
+        <input id="url" />
+        <label>Mô tả</label>
+        <textarea id="desc"></textarea>
+        <label>Category</label>
+        <input id="category" />
+        <div style="display:flex; gap:8px; margin-top:8px">
+          <button id="btn-save" class="primary">Lưu thay đổi</button>
+          <button id="btn-delete" style="color:#c00;border-color:#c00">Vô hiệu hóa</button>
+        </div>
+        <pre id="out"></pre>
+      </div>
+    </main>
+    <script src="/common.js"></script>
+    <script src="/utils.js"></script>
+    <script src="/channel-edit.js"></script>
+    <script>renderNav('channels');</script>
+  </body>
+  </html>

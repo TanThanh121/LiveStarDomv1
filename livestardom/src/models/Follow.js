@@ -33,7 +33,7 @@ followSchema.index({ follower: 1, following: 1 }, { unique: true });
 
 // ===== CRUD OPERATIONS =====
 
-// CREATE - Tạo follow mới (người dùng theo dõi kênh)
+// CREATE - Tạo follow mới (người dùng theo dõi người dùng khác)
 followSchema.statics.createFollow = async function (followData) {
   try {
     // Kiểm tra xem đã tồn tại follow này chưa

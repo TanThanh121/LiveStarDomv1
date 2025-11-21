@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Livestardom - Test API</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main class="container">
+    <h1>Livestardom - Bảng điều khiển test API</h1>
+    <p>Giao diện tối giản để đăng ký/đăng nhập và thao tác Channel. Dùng menu phía trên để điều hướng.</p>
+
+    <div class="row">
+      <div class="card">
+        <h2>Auth - Đăng ký</h2>
+        <label>Username</label>
+        <input id="reg-username" placeholder="vd: testfinal" />
+        <label>Email</label>
+        <input id="reg-email" placeholder="vd: test@example.com" />
+        <label>Password</label>
+        <input id="reg-password" type="password" placeholder="Secret123!" />
+        <button id="btn-register">Đăng ký</button>
+        <pre id="out-register"></pre>
+      </div>
+
+      <div class="card">
+        <h2>Auth - Đăng nhập</h2>
+        <label>Email</label>
+        <input id="login-email" placeholder="vd: test@example.com" />
+        <label>Password</label>
+        <input id="login-password" type="password" placeholder="Secret123!" />
+        <button id="btn-login">Đăng nhập</button>
+        <p>Token hiện tại: <span id="token-status">(chưa có)</span></p>
+        <pre id="out-login"></pre>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h2>Channel - Tạo kênh</h2>
+        <label>Tên kênh</label>
+        <input id="ch-name" placeholder="Kênh Demo" />
+        <label>Custom URL</label>
+        <input id="ch-url" placeholder="kenh-demo" />
+        <label>Mô tả</label>
+        <textarea id="ch-desc" placeholder="Mô tả kênh"></textarea>
+        <label>Category (tùy chọn)</label>
+        <input id="ch-category" placeholder="gaming" />
+        <button id="btn-create-channel">Tạo kênh</button>
+        <pre id="out-create-channel"></pre>
+      </div>
+
+      <div class="card">
+        <h2>Channel - Liệt kê</h2>
+        <label>Từ khóa</label>
+        <input id="ch-q" placeholder="vd: kenh" />
+        <label>Category</label>
+        <input id="ch-cat" placeholder="vd: gaming" />
+        <label>Trang</label>
+        <input id="ch-page" type="number" value="1" />
+        <label>Limit</label>
+        <input id="ch-limit" type="number" value="10" />
+        <button id="btn-list-channels">Liệt kê kênh</button>
+        <pre id="out-list-channels"></pre>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h2>Channel - Lấy theo ID</h2>
+        <label>ID</label>
+        <input id="get-id" placeholder="dán _id kênh" />
+        <button id="btn-get-by-id">Lấy theo ID</button>
+        <pre id="out-get-id"></pre>
+      </div>
+
+      <div class="card">
+        <h2>Channel - Lấy theo customURL</h2>
+        <label>Custom URL</label>
+        <input id="get-url" placeholder="kenh-demo" />
+        <button id="btn-get-by-url">Lấy theo URL</button>
+        <pre id="out-get-url"></pre>
+      </div>
+    </div>
+
+    </main>
+    <script src="/common.js"></script>
+    <script src="/app.js"></script>
+    <script>renderNav('home');</script>
+  </body>
+  </html>

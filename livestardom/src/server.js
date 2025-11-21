@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const mongoose = require('mongoose');
 require('dotenv').config();
@@ -9,6 +10,8 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Serve static frontend for quick API testing
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Database connection
 const connectDB = async () => {
@@ -29,10 +32,12 @@ const connectDB = async () => {
 // Routes
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
+const channelRoutes = require('./routes/channels');
 
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/channels', channelRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -74,6 +79,13 @@ const startServer = async () => {
       console.log(`   POST http://localhost:${PORT}/api/auth/register`);
       console.log(`   POST http://localhost:${PORT}/api/auth/login`);
       console.log(`   GET  http://localhost:${PORT}/api/auth/me`);
+      console.log(`📺 Channel endpoints:`);
+      console.log(`   GET  http://localhost:${PORT}/api/channels`);
+      console.log(`   GET  http://localhost:${PORT}/api/channels/@{customURL}`);
+      console.log(`   GET  http://localhost:${PORT}/api/channels/{id}`);
+      console.log(`   POST http://localhost:${PORT}/api/channels`);
+      console.log(`   PUT  http://localhost:${PORT}/api/channels/{id}`);
+      console.log(`   DELETE http://localhost:${PORT}/api/channels/{id}`);
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
