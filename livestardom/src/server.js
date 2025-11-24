@@ -33,11 +33,13 @@ const connectDB = async () => {
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const channelRoutes = require('./routes/channels');
+const followRoutes = require('./routes/follows');
 
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/channels', channelRoutes);
+app.use('/api/follows', followRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -86,6 +88,13 @@ const startServer = async () => {
       console.log(`   POST http://localhost:${PORT}/api/channels`);
       console.log(`   PUT  http://localhost:${PORT}/api/channels/{id}`);
       console.log(`   DELETE http://localhost:${PORT}/api/channels/{id}`);
+      console.log(`👥 Follow endpoints:`);
+      console.log(`   GET  http://localhost:${PORT}/api/follows/me`);
+      console.log(`   GET  http://localhost:${PORT}/api/follows/{id}/followers`);
+      console.log(`   GET  http://localhost:${PORT}/api/follows/{id}/check`);
+      console.log(`   POST http://localhost:${PORT}/api/follows/{id}`);
+      console.log(`   DELETE http://localhost:${PORT}/api/follows/{id}`);
+      console.log(`   PUT  http://localhost:${PORT}/api/follows/{id}/notifications`);
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
