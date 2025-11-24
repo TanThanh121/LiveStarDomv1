@@ -1,52 +1,57 @@
-const express = require('express');
-const path = require('path');
-const cors = require('cors');
-const mongoose = require('mongoose');
-require('dotenv').config();
+const express = require("express");
+const path = require("path");
+const cors = require("cors");
+const mongoose = require("mongoose");
+require("dotenv").config();
 
 const app = express();
 
 // Middleware
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 // Serve static frontend for quick API testing
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, "public")));
 
 // Database connection
 const connectDB = async () => {
   try {
     if (!process.env.MONGODB_URI) {
-      throw new Error('MONGODB_URI is not defined in environment variables');
+      throw new Error("MONGODB_URI is not defined in environment variables");
     }
-    
+
     await mongoose.connect(process.env.MONGODB_URI);
-    console.log('✅ MongoDB Atlas connected successfully');
-    console.log('📊 Database:', process.env.MONGODB_URI.split('/')[3].split('?')[0]);
+    console.log("✅ MongoDB Atlas connected successfully");
+    console.log(
+      "📊 Database:",
+      process.env.MONGODB_URI.split("/")[3].split("?")[0]
+    );
   } catch (error) {
-    console.error('❌ MongoDB connection error:', error.message);
+    console.error("❌ MongoDB connection error:", error.message);
     process.exit(1);
   }
 };
 
 // Routes
-const authRoutes = require('./routes/auth');
-const userRoutes = require('./routes/users');
-const channelRoutes = require('./routes/channels');
-const followRoutes = require('./routes/follows');
+const authRoutes = require("./routes/auth");
+const userRoutes = require("./routes/users");
+const channelRoutes = require("./routes/channels");
+const followRoutes = require("./routes/follows");
+const streamRoutes = require("./routes/streams");
 
 // API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/channels', channelRoutes);
-app.use('/api/follows', followRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/channels", channelRoutes);
+app.use("/api/follows", followRoutes);
+app.use("/api/streams", streamRoutes);
 
 // Health check endpoint
-app.get('/health', (req, res) => {
+app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Server is running',
-    timestamp: new Date().toISOString()
+    message: "Server is running",
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -54,17 +59,17 @@ app.get('/health', (req, res) => {
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: 'Route not found'
+    message: "Route not found",
   });
 });
 
 // Error handling middleware
 app.use((error, req, res, next) => {
-  console.error('Server error:', error);
+  console.error("Server error:", error);
   res.status(500).json({
     success: false,
-    message: 'Internal server error',
-    error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    message: "Internal server error",
+    error: process.env.NODE_ENV === "development" ? error.message : undefined,
   });
 });
 
@@ -74,6 +79,15 @@ const PORT = process.env.PORT || 3000;
 const startServer = async () => {
   try {
     await connectDB();
+    try {
+      const { startNMS } = require("./media/nms");
+      startNMS();
+      console.log(
+        "🎬 NodeMediaServer started: RTMP rtmp://localhost:1935/live , HLS http://localhost:8000/live/<key>/index.m3u8"
+      );
+    } catch (e) {
+      console.log("⚠️ NodeMediaServer not started:", e.message);
+    }
     app.listen(PORT, () => {
       console.log(`🚀 Server is running on port ${PORT}`);
       console.log(`📍 Health check: http://localhost:${PORT}/health`);
@@ -90,14 +104,18 @@ const startServer = async () => {
       console.log(`   DELETE http://localhost:${PORT}/api/channels/{id}`);
       console.log(`👥 Follow endpoints:`);
       console.log(`   GET  http://localhost:${PORT}/api/follows/me`);
-      console.log(`   GET  http://localhost:${PORT}/api/follows/{id}/followers`);
+      console.log(
+        `   GET  http://localhost:${PORT}/api/follows/{id}/followers`
+      );
       console.log(`   GET  http://localhost:${PORT}/api/follows/{id}/check`);
       console.log(`   POST http://localhost:${PORT}/api/follows/{id}`);
       console.log(`   DELETE http://localhost:${PORT}/api/follows/{id}`);
-      console.log(`   PUT  http://localhost:${PORT}/api/follows/{id}/notifications`);
+      console.log(
+        `   PUT  http://localhost:${PORT}/api/follows/{id}/notifications`
+      );
     });
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    console.error("❌ Failed to start server:", error);
     process.exit(1);
   }
 };

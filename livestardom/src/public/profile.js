@@ -8,7 +8,28 @@ document.getElementById('btn-profile').addEventListener('click', async () => {
       json = await apiFetch('/api/auth/me', { auth: true });
     }
     document.getElementById('out-profile').textContent = JSON.stringify(json, null, 2);
+    const user = json?.data?.user || json?.data?.user;
+    const si = document.getElementById('stream-info');
+    si.textContent = user && user.streamKey ? `Stream Key: ${user.streamKey}` : 'Chưa có stream key';
   } catch (e) {
     document.getElementById('out-profile').textContent = e.message;
+  }
+});
+
+document.getElementById('btn-become').addEventListener('click', async () => {
+  try {
+    const json = await apiFetch('/api/users/streamer', { method: 'PUT', auth: true });
+    document.getElementById('stream-info').textContent = json?.data?.streamKey ? `Stream Key: ${json.data.streamKey}` : 'Không có stream key';
+  } catch (e) {
+    document.getElementById('stream-info').textContent = e.message;
+  }
+});
+
+document.getElementById('btn-rotate').addEventListener('click', async () => {
+  try {
+    const json = await apiFetch('/api/users/stream-key/rotate', { method: 'POST', auth: true });
+    document.getElementById('stream-info').textContent = json?.data?.streamKey ? `Stream Key: ${json.data.streamKey}` : 'Không có stream key';
+  } catch (e) {
+    document.getElementById('stream-info').textContent = e.message;
   }
 });

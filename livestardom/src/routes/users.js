@@ -4,7 +4,9 @@ const { authenticateToken } = require('../middleware/auth');
 const { 
   getUserProfile, 
   updateProfile, 
-  changePassword 
+  changePassword,
+  becomeStreamer,
+  rotateStreamKey
 } = require('../controllers/user/userController');
 
 // Profile Management Routes
@@ -17,5 +19,8 @@ router.put('/profile', authenticateToken, updateProfile);
 
 // PUT /api/users/change-password - Đổi mật khẩu
 router.put('/change-password', authenticateToken, changePassword);
+
+router.put('/streamer', authenticateToken, becomeStreamer);
+router.post('/stream-key/rotate', authenticateToken, rotateStreamKey);
 
 module.exports = router;
