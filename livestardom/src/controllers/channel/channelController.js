@@ -1,8 +1,8 @@
-const Channel = require('../../models/Channel');
+const Channel = require("../../models/Channel");
 
 // Helper: chuẩn hóa customURL
 function normalizeCustomURL(value) {
-  return (value || '').toLowerCase();
+  return (value || "").toLowerCase();
 }
 
 // GET /api/channels
@@ -12,7 +12,7 @@ async function listChannels(req, res) {
 
     const filter = { isActive: true };
     if (category) filter.category = category;
-    if (q) filter.name = { $regex: q, $options: 'i' };
+    if (q) filter.name = { $regex: q, $options: "i" };
 
     const pageNum = Math.max(parseInt(page, 10) || 1, 1);
     const limitNum = Math.max(parseInt(limit, 10) || 20, 1);
@@ -35,7 +35,9 @@ async function listChannels(req, res) {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi server', error: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
   }
 }
 
@@ -43,10 +45,15 @@ async function listChannels(req, res) {
 async function getChannelById(req, res) {
   try {
     const channel = await Channel.findById(req.params.id);
-    if (!channel) return res.status(404).json({ success: false, message: 'Không tìm thấy channel' });
+    if (!channel)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy channel" });
     res.json({ success: true, data: channel });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi server', error: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
   }
 }
 
@@ -55,10 +62,15 @@ async function getChannelByCustomURL(req, res) {
   try {
     const customURL = normalizeCustomURL(req.params.customURL);
     const channel = await Channel.findOne({ customURL });
-    if (!channel) return res.status(404).json({ success: false, message: 'Không tìm thấy channel' });
+    if (!channel)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy channel" });
     res.json({ success: true, data: channel });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi server', error: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
   }
 }
 
@@ -69,14 +81,21 @@ async function createChannel(req, res) {
     const owner = req.userId;
 
     if (!name || !name.trim()) {
-      return res.status(400).json({ success: false, message: 'Tên kênh là bắt buộc' });
+      return res
+        .status(400)
+        .json({ success: false, message: "Tên kênh là bắt buộc" });
     }
 
     // Kiểm tra customURL tồn tại
-    const normalizedCustomURL = customURL ? normalizeCustomURL(customURL) : undefined;
+    const normalizedCustomURL = customURL
+      ? normalizeCustomURL(customURL)
+      : undefined;
     if (normalizedCustomURL) {
       const exists = await Channel.findOne({ customURL: normalizedCustomURL });
-      if (exists) return res.status(400).json({ success: false, message: 'customURL đã tồn tại' });
+      if (exists)
+        return res
+          .status(400)
+          .json({ success: false, message: "customURL đã tồn tại" });
     }
 
     const channel = await Channel.create({
@@ -91,7 +110,9 @@ async function createChannel(req, res) {
 
     res.status(201).json({ success: true, data: channel });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi server', error: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
   }
 }
 
@@ -100,14 +121,27 @@ async function updateChannel(req, res) {
   try {
     const { id } = req.params;
     const channel = await Channel.findById(id);
-    if (!channel) return res.status(404).json({ success: false, message: 'Không tìm thấy channel' });
+    if (!channel)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy channel" });
 
     // Chỉ chủ kênh mới được cập nhật
     if (channel.owner.toString() !== req.userId.toString()) {
-      return res.status(403).json({ success: false, message: 'Không có quyền cập nhật kênh' });
+      return res
+        .status(403)
+        .json({ success: false, message: "Không có quyền cập nhật kênh" });
     }
 
-    const allowed = ['name', 'description', 'banner', 'category', 'tags', 'customURL', 'isActive'];
+    const allowed = [
+      "name",
+      "description",
+      "banner",
+      "category",
+      "tags",
+      "customURL",
+      "isActive",
+    ];
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(req.body, key)) {
         channel[key] = req.body[key];
@@ -115,10 +149,19 @@ async function updateChannel(req, res) {
     }
 
     // Nếu đổi customURL, kiểm tra trùng và chuẩn hóa
-    if (Object.prototype.hasOwnProperty.call(req.body, 'customURL') && req.body.customURL) {
+    if (
+      Object.prototype.hasOwnProperty.call(req.body, "customURL") &&
+      req.body.customURL
+    ) {
       const normalizedCustomURL = normalizeCustomURL(req.body.customURL);
-      const exists = await Channel.findOne({ customURL: normalizedCustomURL, _id: { $ne: id } });
-      if (exists) return res.status(400).json({ success: false, message: 'customURL đã tồn tại' });
+      const exists = await Channel.findOne({
+        customURL: normalizedCustomURL,
+        _id: { $ne: id },
+      });
+      if (exists)
+        return res
+          .status(400)
+          .json({ success: false, message: "customURL đã tồn tại" });
       channel.customURL = normalizedCustomURL;
     }
 
@@ -128,7 +171,9 @@ async function updateChannel(req, res) {
     await channel.save();
     res.json({ success: true, data: channel });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi server', error: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
   }
 }
 
@@ -137,22 +182,44 @@ async function deleteChannel(req, res) {
   try {
     const { id } = req.params;
     const channel = await Channel.findById(id);
-    if (!channel) return res.status(404).json({ success: false, message: 'Không tìm thấy channel' });
+    if (!channel)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy channel" });
 
     // Chỉ chủ kênh mới được xóa/vô hiệu hóa
     if (channel.owner.toString() !== req.userId.toString()) {
-      return res.status(403).json({ success: false, message: 'Không có quyền xóa kênh' });
+      return res
+        .status(403)
+        .json({ success: false, message: "Không có quyền xóa kênh" });
     }
 
     channel.isActive = false;
     await channel.save();
 
-    res.json({ success: true, message: 'Đã vô hiệu hóa channel' });
+    res.json({ success: true, message: "Đã vô hiệu hóa channel" });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Lỗi server', error: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
   }
 }
 
+async function getMyChannel(req, res) {
+  try {
+    const channel = await Channel.findOne({ owner: req.userId });
+    if (!channel) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Bạn chưa có kênh" });
+    }
+    res.json({ success: true, data: channel });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ success: false, message: "Lỗi server", error: error.message });
+  }
+}
 module.exports = {
   listChannels,
   getChannelById,
@@ -160,4 +227,5 @@ module.exports = {
   createChannel,
   updateChannel,
   deleteChannel,
+  getMyChannel, // thêm export
 };
