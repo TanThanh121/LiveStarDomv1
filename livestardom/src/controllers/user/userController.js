@@ -1,22 +1,23 @@
-const User = require('../../models/User');
-const bcrypt = require('bcryptjs');
+const User = require("../../models/User");
+const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 
 // Lấy thông tin profile của user hiện tại
 const getUserProfile = async (req, res) => {
   try {
     // req.user đã được set từ middleware authenticateToken
-    const user = await User.findById(req.userId).select('-password');
-    
+    const user = await User.findById(req.userId).select("-password");
+
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'Không tìm thấy user'
+        message: "Không tìm thấy user",
       });
     }
 
     res.status(200).json({
       success: true,
-      message: 'Lấy thông tin profile thành công',
+      message: "Lấy thông tin profile thành công",
       data: {
         user: {
           _id: user._id,
@@ -33,15 +34,15 @@ const getUserProfile = async (req, res) => {
           totalStreams: user.totalStreams,
           createdAt: user.createdAt,
           lastSeen: user.lastSeen,
-          isActive: user.isActive
-        }
-      }
+          isActive: user.isActive,
+        },
+      },
     });
   } catch (error) {
-    console.error('Lỗi khi lấy profile:', error);
+    console.error("Lỗi khi lấy profile:", error);
     res.status(500).json({
       success: false,
-      message: 'Lỗi server khi lấy thông tin profile'
+      message: "Lỗi server khi lấy thông tin profile",
     });
   }
 };
@@ -54,12 +55,12 @@ const updateProfile = async (req, res) => {
 
     // Validate input
     const updateData = {};
-    
+
     if (displayName !== undefined) {
       if (displayName.trim().length < 1 || displayName.trim().length > 50) {
         return res.status(400).json({
           success: false,
-          message: 'Tên hiển thị phải từ 1-50 ký tự'
+          message: "Tên hiển thị phải từ 1-50 ký tự",
         });
       }
       updateData.displayName = displayName.trim();
@@ -69,7 +70,7 @@ const updateProfile = async (req, res) => {
       if (bio.length > 500) {
         return res.status(400).json({
           success: false,
-          message: 'Bio không được vượt quá 500 ký tự'
+          message: "Bio không được vượt quá 500 ký tự",
         });
       }
       updateData.bio = bio;
@@ -77,33 +78,33 @@ const updateProfile = async (req, res) => {
 
     if (avatar !== undefined) {
       // Validate URL format (basic)
-      const urlRegex = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/;
+      const urlRegex =
+        /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/;
       if (avatar && !urlRegex.test(avatar)) {
         return res.status(400).json({
           success: false,
-          message: 'URL avatar không hợp lệ'
+          message: "URL avatar không hợp lệ",
         });
       }
       updateData.avatar = avatar;
     }
 
     // Cập nhật user
-    const updatedUser = await User.findByIdAndUpdate(
-      userId,
-      updateData,
-      { new: true, runValidators: true }
-    ).select('-password');
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, {
+      new: true,
+      runValidators: true,
+    }).select("-password");
 
     if (!updatedUser) {
       return res.status(404).json({
         success: false,
-        message: 'Không tìm thấy user'
+        message: "Không tìm thấy user",
       });
     }
 
     res.status(200).json({
       success: true,
-      message: 'Cập nhật profile thành công',
+      message: "Cập nhật profile thành công",
       data: {
         user: {
           _id: updatedUser._id,
@@ -118,15 +119,15 @@ const updateProfile = async (req, res) => {
           totalViews: updatedUser.totalViews,
           totalStreams: updatedUser.totalStreams,
           createdAt: updatedUser.createdAt,
-          lastSeen: updatedUser.lastSeen
-        }
-      }
+          lastSeen: updatedUser.lastSeen,
+        },
+      },
     });
   } catch (error) {
-    console.error('Lỗi khi cập nhật profile:', error);
+    console.error("Lỗi khi cập nhật profile:", error);
     res.status(500).json({
       success: false,
-      message: 'Lỗi server khi cập nhật profile'
+      message: "Lỗi server khi cập nhật profile",
     });
   }
 };
@@ -141,32 +142,35 @@ const changePassword = async (req, res) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng cung cấp mật khẩu hiện tại và mật khẩu mới'
+        message: "Vui lòng cung cấp mật khẩu hiện tại và mật khẩu mới",
       });
     }
 
     if (newPassword.length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'Mật khẩu mới phải có ít nhất 6 ký tự'
+        message: "Mật khẩu mới phải có ít nhất 6 ký tự",
       });
     }
 
     // Lấy user với password để so sánh
-    const user = await User.findById(userId).select('+password');
+    const user = await User.findById(userId).select("+password");
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'Không tìm thấy user'
+        message: "Không tìm thấy user",
       });
     }
 
     // Kiểm tra mật khẩu hiện tại
-    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    const isCurrentPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
     if (!isCurrentPasswordValid) {
       return res.status(400).json({
         success: false,
-        message: 'Mật khẩu hiện tại không đúng'
+        message: "Mật khẩu hiện tại không đúng",
       });
     }
 
@@ -175,7 +179,7 @@ const changePassword = async (req, res) => {
     if (isSamePassword) {
       return res.status(400).json({
         success: false,
-        message: 'Mật khẩu mới phải khác mật khẩu hiện tại'
+        message: "Mật khẩu mới phải khác mật khẩu hiện tại",
       });
     }
 
@@ -185,13 +189,13 @@ const changePassword = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Đổi mật khẩu thành công'
+      message: "Đổi mật khẩu thành công",
     });
   } catch (error) {
-    console.error('Lỗi khi đổi mật khẩu:', error);
+    console.error("Lỗi khi đổi mật khẩu:", error);
     res.status(500).json({
       success: false,
-      message: 'Lỗi server khi đổi mật khẩu'
+      message: "Lỗi server khi đổi mật khẩu",
     });
   }
 };
@@ -199,5 +203,47 @@ const changePassword = async (req, res) => {
 module.exports = {
   getUserProfile,
   updateProfile,
-  changePassword
+  changePassword,
 };
+
+async function becomeStreamer(req, res) {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy user" });
+    user.isStreamer = true;
+    if (!user.streamKey)
+      user.streamKey = crypto.randomBytes(20).toString("hex");
+    await user.save();
+    res.json({
+      success: true,
+      data: { streamKey: user.streamKey, isStreamer: user.isStreamer },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Lỗi server" });
+  }
+}
+
+async function rotateStreamKey(req, res) {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy user" });
+    if (!user.isStreamer)
+      return res
+        .status(400)
+        .json({ success: false, message: "User chưa là streamer" });
+    user.streamKey = crypto.randomBytes(20).toString("hex");
+    await user.save();
+    res.json({ success: true, data: { streamKey: user.streamKey } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Lỗi server" });
+  }
+}
+
+module.exports.becomeStreamer = becomeStreamer;
+module.exports.rotateStreamKey = rotateStreamKey;
