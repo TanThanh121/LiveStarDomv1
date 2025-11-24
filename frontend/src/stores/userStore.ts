@@ -4,6 +4,7 @@ interface User {
   id: string;
   username: string;
   role: 'viewer' | 'creator';
+  avatar?: string | null;
 }
 
 interface UserState {

@@ -1,0 +1,233 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import api from "@/lib/api";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import Image from "next/image";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import Hls from "hls.js";
+import ChatBox from "@/components/ChatBox";
+
+type Channel = {
+  _id: string;
+  name: string;
+  description?: string;
+  banner?: string;
+  category?: string;
+  tags?: string[];
+  followers: number;
+  totalViews: number;
+  customURL?: string;
+  isVerified?: boolean;
+  owner?: { username: string; displayName?: string; avatar?: string };
+};
+
+function LivePlayer({ initialUrl, autoplay }: { initialUrl?: string; autoplay?: boolean }) {
+  const [url, setUrl] = useState<string>(
+    initialUrl || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+  );
+  const [loading, setLoading] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsRef = useRef<Hls | null>(null);
+
+  const play = useCallback(async () => {
+    try {
+      setLoading(true);
+      const src = url.trim();
+      if (!videoRef.current) return;
+      hlsRef.current?.destroy();
+      hlsRef.current = null;
+      if (Hls.isSupported() && src.endsWith(".m3u8")) {
+        const hls = new Hls({ maxBufferLength: 10 });
+        hlsRef.current = hls;
+        hls.loadSource(src);
+        hls.attachMedia(videoRef.current);
+      } else {
+        videoRef.current.src = src;
+      }
+      await videoRef.current.play().catch(() => {});
+    } finally {
+      setLoading(false);
+    }
+  }, [url]);
+
+  useEffect(() => {
+    if (initialUrl && autoplay) {
+      const t = setTimeout(() => { play(); }, 50);
+      return () => clearTimeout(t);
+    }
+  }, [initialUrl, autoplay, play]);
+
+  useEffect(() => {
+    return () => {
+      hlsRef.current?.destroy();
+    };
+  }, []);
+
+  return (
+    <Card className="mb-6">
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="Dán URL .m3u8 hoặc mp4"
+            className="h-9 rounded-md border bg-background px-3 text-sm w-full"
+          />
+          <button
+            type="button"
+            onClick={play}
+            className="h-9 px-3 rounded-md bg-foreground text-background text-sm hover:opacity-90"
+          >
+            {loading ? "Đang tải..." : "Phát"}
+          </button>
+        </div>
+        <div className="w-full bg-black rounded-md overflow-hidden" style={{ aspectRatio: "16/9" }}>
+          <video
+            ref={videoRef}
+            controls
+            playsInline
+            className="w-full h-full"
+            preload="auto"
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function ChannelPublicPage() {
+  const { customURL: slug } = useParams() as { customURL: string };
+  const searchParams = useSearchParams();
+  const playUrl = searchParams.get("play") || undefined;
+  const [channel, setChannel] = useState<Channel | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const run = async () => {
+      try {
+        const res = await api.get(`/channels/@${slug}`);
+        setChannel(res.data?.data || res.data);
+      } catch (e) {
+        setError(
+          (e as { response?: { data?: { message?: string } } }).response?.data
+            ?.message || "Không tìm thấy kênh"
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+    run();
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen p-6">
+        <div className="animate-pulse space-y-4 max-w-5xl mx-auto">
+          <div className="h-40 rounded-md bg-muted" />
+          <div className="flex items-center gap-4">
+            <div className="size-16 rounded-full bg-muted" />
+            <div className="h-6 w-40 bg-muted rounded" />
+          </div>
+          <div className="h-24 bg-muted rounded" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !channel) {
+    return (
+      <div className="min-h-screen grid place-items-center p-6">
+        <Card className="w-full max-w-xl">
+          <CardContent className="p-6 space-y-3 text-center">
+            <div className="text-xl">{error || "Không tìm thấy kênh"}</div>
+            <Link
+              href="/channels/create"
+              className="text-primary hover:underline"
+            >
+              Tạo kênh mới
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen p-0">
+      <div className="relative z-0 w-full h-48 sm:h-56 md:h-64 overflow-hidden">
+        <Image
+          src={(() => {
+            const b = channel.banner;
+            if (!b) return "/default-banner.png";
+            if (
+              b.startsWith("http://") ||
+              b.startsWith("https://") ||
+              b.startsWith("data:")
+            )
+              return b;
+            return `/${b}`;
+          })()}
+          alt="Banner"
+          fill
+          className="object-cover"
+        />
+      </div>
+      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 -mt-12">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_320px] gap-4 mb-6">
+          <LivePlayer initialUrl={playUrl} autoplay={Boolean(playUrl)} />
+          <ChatBox streamId={channel._id || slug} />
+        </div>
+        <div className="flex items-end gap-4">
+          <Avatar className="size-20 border-2 border-background">
+            {(() => {
+              const a = channel.owner?.avatar;
+              if (!a) return null;
+              const src =
+                a.startsWith("http://") ||
+                a.startsWith("https://") ||
+                a.startsWith("data:")
+                  ? a
+                  : `/${a}`;
+              return <AvatarImage alt="" src={src} />;
+            })()}
+            <AvatarFallback>
+              {channel.owner?.username?.[0]?.toUpperCase() || "U"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <div className="text-2xl font-semibold">{channel.name}</div>
+              {channel.isVerified ? (
+                <Badge className="bg-blue-600">Verified</Badge>
+              ) : null}
+            </div>
+            <div className="text-sm text-muted-foreground">
+              @{channel.customURL} · {channel.followers} followers ·{" "}
+              {channel.totalViews} views
+            </div>
+          </div>
+        </div>
+        <Card className="mt-6">
+          <CardContent className="p-6 space-y-3">
+            <div className="text-lg font-medium">Giới thiệu</div>
+            <div className="text-sm text-muted-foreground">
+              {channel.description || "Chưa có mô tả"}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {channel.tags?.map((t) => (
+                <Badge key={t} variant="secondary">
+                  #{t}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

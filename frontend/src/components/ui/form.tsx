@@ -67,9 +67,8 @@ function FormControl({ className, ...props }: React.ComponentProps<"div">) {
 
 function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   const { ctx, form } = useFormField();
-  const message = ctx?.name
-    ? (form.formState.errors as any)[ctx.name]?.message
-    : undefined;
+  const errors = form.formState.errors as Record<string, { message?: unknown }>;
+  const message = ctx?.name ? errors[ctx.name]?.message : undefined;
   if (!message) return null;
   return (
     <p className={cn("text-destructive text-sm", className)} {...props}>
