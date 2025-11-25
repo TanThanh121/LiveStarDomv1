@@ -1,24 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type ChannelItem = { _id: string; name?: string; customURL?: string; owner?: { username?: string; avatar?: string }; followers?: number; avatar?: string; _randomViewers?: number; isLive?: boolean; _isLive?: boolean };
+type ChannelItem = { _id: string; name?: string; customURL?: string; owner?: { username?: string; avatar?: string }; followers?: number; avatar?: string; _randomViewers?: number; isLive?: boolean; _isLive?: boolean; _isFollowing?: boolean };
 
 export default function Sidebar() {
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const followingMock = useMemo(
+    () => [
+      { id: "fav-1", name: "Kênh A", avatar: "", viewers: 124, isLive: true },
+      { id: "fav-2", name: "Kênh B", avatar: "", viewers: 89, isLive: false },
+      { id: "fav-3", name: "Kênh C", avatar: "", viewers: 203, isLive: true },
+      { id: "fav-4", name: "Kênh D", avatar: "", viewers: 56, isLive: false },
+    ],
+    []
+  );
 
   useEffect(() => {
     const fetchChannels = async () => {
       try {
         setLoading(true);
         const res = await api.get("/channels?limit=20");
-        const list: ChannelItem[] = (res.data?.data?.channels || res.data?.channels || []).map((c: ChannelItem) => ({ ...c, _randomViewers: Math.floor(10 + Math.random() * 100), _isLive: c.isLive ?? Math.random() > 0.5 }));
+        const list: ChannelItem[] = (res.data?.data?.channels || res.data?.channels || []).map((c: ChannelItem) => ({ ...c, _randomViewers: Math.floor(10 + Math.random() * 100), _isLive: c.isLive ?? Math.random() > 0.5, _isFollowing: Math.random() > 0.6 }));
         setChannels(list.filter((c) => c._isLive));
       } catch (err) {
         void err;
@@ -42,6 +51,42 @@ export default function Sidebar() {
             </li>
           </ul>
         </nav>
+        <div className="mb-3">
+          <div className="text-sm font-medium px-2 py-1">Đang theo dõi</div>
+          <div className="space-y-1">
+            {followingMock.map((f) => (
+              <div key={f.id} className="flex items-center gap-2 px-2 py-2">
+                <Avatar className="size-6">
+                  {f.avatar ? <AvatarImage src={f.avatar} alt="" /> : null}
+                  <AvatarFallback>{f.name.slice(0,1).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1 truncate">
+                  <div className="text-sm truncate flex items-center gap-2">
+                    {f.name}
+                    {f.isLive ? (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-destructive text-white">LIVE</span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Offline</span>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground flex items-center gap-1"><Users className="size-3" />{f.viewers}</div>
+                </div>
+                <Link href={`/watch?room=${encodeURIComponent(f.id)}`} className="ml-auto text-xs px-2 py-1 rounded border hover:bg-muted">Xem</Link>
+              </div>
+            ))}
+          </div>
+        </div>
+        {loading ? (
+          <div className="px-2 py-1">
+            <Skeleton className="h-4 w-28" />
+          </div>
+        ) : (
+          <div className="flex items-center gap-1 px-2 py-1 text-sm">
+            <Users className="size-3" />
+            <span>Đang theo dõi:</span>
+            <span className="font-medium">{channels.filter((c) => c._isFollowing).length}</span>
+          </div>
+        )}
         <div className="text-sm font-medium px-2 py-1">Dành cho bạn</div>
         {loading ? (
           <div className="space-y-2">
