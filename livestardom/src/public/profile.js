@@ -33,3 +33,24 @@ document.getElementById('btn-rotate').addEventListener('click', async () => {
     document.getElementById('stream-info').textContent = e.message;
   }
 });
+
+document.getElementById('btn-upload').addEventListener('click', async () => {
+  try {
+    const file = document.getElementById('inp-avatar').files[0];
+    if (!file) {
+      document.getElementById('out-upload').textContent = 'Chưa chọn file';
+      return;
+    }
+    const fd = new FormData();
+    fd.append('avatar', file);
+    const token = localStorage.getItem('livestardom_token') || '';
+    const res = await fetch('/api/users/avatar', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+    const json = await res.json();
+    document.getElementById('out-upload').textContent = JSON.stringify(json, null, 2);
+    if (json?.data?.avatar) {
+      document.getElementById('avatar-preview').src = json.data.avatar;
+    }
+  } catch (e) {
+    document.getElementById('out-upload').textContent = e.message;
+  }
+});
