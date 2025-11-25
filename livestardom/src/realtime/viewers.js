@@ -30,12 +30,17 @@ async function join(io, socket, streamId) {
   }
   let ch = streamChannel.get(streamId);
   if (!ch) {
-    const s = await Stream.findById(streamId).select("channel isLive");
-    if (!s || !s.isLive) return;
-    ch = String(s.channel);
-    streamChannel.set(streamId, ch);
-    if (!channelStreams.has(ch)) channelStreams.set(ch, new Set());
-    channelStreams.get(ch).add(streamId);
+    const isObjectId = typeof streamId === "string" && /^[0-9a-fA-F]{24}$/.test(streamId);
+    if (isObjectId) {
+      try {
+        const s = await Stream.findById(streamId).select("channel isLive");
+        if (!s || !s.isLive) return;
+        ch = String(s.channel);
+        streamChannel.set(streamId, ch);
+        if (!channelStreams.has(ch)) channelStreams.set(ch, new Set());
+        channelStreams.get(ch).add(streamId);
+      } catch (_) {}
+    }
   }
   if (ch) {
     const chRoom = `channel:${ch}`;

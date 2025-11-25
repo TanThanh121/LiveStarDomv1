@@ -16,6 +16,11 @@ export default function Header() {
   const { theme, setTheme } = useUiStore();
   const token = useAuthStore((s) => s.token);
   const user = useUserStore((s) => s.user);
+  const backendBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "").replace(/\/api$/, "") || "http://localhost:4000";
+  const resolveAvatar = (src?: string | null) => {
+    if (!src) return "";
+    return src.startsWith("/uploads") ? `${backendBase}${src}` : src;
+  };
   const isAuthed = useMemo(() => Boolean(token), [token]);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -87,7 +92,7 @@ export default function Header() {
                 onClick={() => setOpen((v) => !v)}
               >
                 <Avatar className="size-7">
-                  {user?.avatar ? <AvatarImage src={user.avatar} alt="" /> : null}
+                  {user?.avatar ? <AvatarImage src={resolveAvatar(user.avatar)} alt="" /> : null}
                   <AvatarFallback>{user?.username?.[0]?.toUpperCase() || "U"}</AvatarFallback>
                 </Avatar>
                 <span className="text-sm hidden sm:inline">{user?.username}</span>
@@ -144,7 +149,7 @@ export default function Header() {
               <div className="absolute right-0 mt-2 w-72 rounded-md border bg-popover shadow-md" onMouseLeave={() => setMenuOpen(false)}>
                 <div className="px-3 py-2 flex items-center gap-2">
                   <Avatar className="size-8">
-                    {user?.avatar ? <AvatarImage src={user.avatar} alt="" /> : null}
+                    {user?.avatar ? <AvatarImage src={resolveAvatar(user.avatar)} alt="" /> : null}
                     <AvatarFallback>{user?.username?.[0]?.toUpperCase() || "U"}</AvatarFallback>
                   </Avatar>
                   <div className="font-medium text-sm">{user?.username || "Khách"}</div>

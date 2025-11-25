@@ -99,6 +99,13 @@ async function createChannel(req, res) {
           .json({ success: false, message: "customURL đã tồn tại" });
     }
 
+    const existing = await Channel.findOne({ owner });
+    if (existing) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Người dùng này đã có kênh" });
+    }
+
     const channel = await Channel.create({
       owner,
       name: name.trim(),

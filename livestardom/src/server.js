@@ -15,6 +15,10 @@ app.use(express.urlencoded({ extended: true }));
 // Serve static frontend for quick API testing
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+const mediaRoot = process.env.MEDIA_ROOT
+  ? path.resolve(process.env.MEDIA_ROOT)
+  : path.join(process.cwd(), "media");
+app.use("/live", express.static(path.join(mediaRoot, "live")));
 
 // Database connection
 const connectDB = async () => {
@@ -90,7 +94,7 @@ const startServer = async () => {
       const { startNMS } = require("./media/nms");
       startNMS();
       console.log(
-        "🎬 NodeMediaServer started: RTMP rtmp://localhost:1935/live , HLS http://localhost:8000/live/<key>/index.m3u8"
+        "🎬 NodeMediaServer started: RTMP rtmp://localhost:1935/live , HLS http://localhost:4000/live/<key>.m3u8"
       );
     } catch (e) {
       console.log("⚠️ NodeMediaServer not started:", e.message);

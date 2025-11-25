@@ -11,26 +11,39 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Heart, Share2, Users, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
+import api from "@/lib/api";
+import { useSocket } from "@/hooks/useSocket";
 
 export default function WatchPage() {
   const search = useSearchParams();
-  const initialUrl = search.get("url") || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+  const normalizeHlsUrl = (u: string) => {
+    const s = (u || "").trim();
+    if (!s) return s;
+    if (s.includes("/live/") && s.endsWith("/index.m3u8")) {
+      return s.replace("/index.m3u8", ".m3u8");
+    }
+    return s;
+  };
+  const initialUrl = normalizeHlsUrl(
+    search.get("url") || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+  );
   const initialRoom = search.get("room") || "demo-room";
   const [url, setUrl] = useState(initialUrl);
   const [room] = useState(initialRoom);
   const [loading, setLoading] = useState(false);
   const [theater, setTheater] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
-  const [viewers, setViewers] = useState(() => Math.floor(50 + Math.random() * 150));
+  const [viewers, setViewers] = useState(0);
   const [showChat, setShowChat] = useState(true);
-  const [followers, setFollowers] = useState(() => Math.floor(100 + Math.random() * 200));
-  const [likes, setLikes] = useState(() => Math.floor(10 + Math.random() * 50));
+  const [followers, setFollowers] = useState(0);
+  const [likes, setLikes] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [title, setTitle] = useState("Demo stream");
   const [tags, setTags] = useState<string[]>(["Gaming", "Vietnamese"]);
   const [category, setCategory] = useState("Just Chatting");
   const [language, setLanguage] = useState("vi");
-  const [liveStart] = useState<number>(() => Date.now());
+  const [liveStart, setLiveStart] = useState<number>(0);
+  const [hydrated, setHydrated] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [bitrate, setBitrate] = useState(0);
   const [bufferLen, setBufferLen] = useState(0);
@@ -39,9 +52,13 @@ export default function WatchPage() {
   const [shareMode, setShareMode] = useState<"link" | "embed">("link");
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const retriesRef = useRef(0);
   const shareLink = useMemo(() => {
-    return `/watch?url=${encodeURIComponent(url)}&room=${encodeURIComponent(room)}`;
+    return `/watch?url=${encodeURIComponent(url)}&room=${encodeURIComponent(
+      room
+    )}`;
   }, [url, room]);
+  const { socket } = useSocket();
 
   const play = useCallback(async () => {
     try {
@@ -55,6 +72,38 @@ export default function WatchPage() {
         hlsRef.current = hls;
         hls.loadSource(src);
         hls.attachMedia(videoRef.current);
+        hls.on(Hls.Events.ERROR, (_evt, data) => {
+          if (data?.fatal) {
+            try {
+              hls.destroy();
+            } catch {}
+            const max = 5;
+            const srcNow = (videoRef.current?.src || src).trim();
+            const hasLive = srcNow.includes("/live/");
+            const isIndex = srcNow.endsWith("/index.m3u8");
+            const isFlat = srcNow.endsWith(".m3u8") && !isIndex;
+            if (retriesRef.current < max) {
+              retriesRef.current += 1;
+              if (hasLive) {
+                if (isIndex) {
+                  setUrl(srcNow.replace("/index.m3u8", ".m3u8"));
+                } else if (isFlat) {
+                  setUrl(srcNow.replace(/\.m3u8$/, "/index.m3u8"));
+                }
+              }
+              setTimeout(() => {
+                retriesRef.current && play();
+              }, 1200);
+            } else {
+              if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+                setUrl("https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8");
+                retriesRef.current = 0;
+              } else {
+                toast.error("Không thể phát HLS");
+              }
+            }
+          }
+        });
       } else {
         videoRef.current.src = src;
       }
@@ -75,11 +124,62 @@ export default function WatchPage() {
   }, [play]);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setViewers((v) => Math.max(0, v + Math.floor(-3 + Math.random() * 7)));
-    }, 3000);
-    return () => clearInterval(id);
+    setHydrated(true);
+    setFollowers(Math.floor(100 + Math.random() * 200));
+    setLikes(Math.floor(10 + Math.random() * 50));
+    setLiveStart(Date.now());
   }, []);
+
+  useEffect(() => {
+    if (!room) return;
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(room);
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true" && !isObjectId) return;
+    socket.connect();
+    socket.emit("join_stream", { streamId: room });
+    const onViewer = (data: {
+      streamId: string;
+      current: number;
+      peak?: number;
+    }) => {
+      if (data?.streamId === room && typeof data.current === "number")
+        setViewers(data.current);
+    };
+    socket.on("viewer_count", onViewer);
+    return () => {
+      socket.emit("leave_stream");
+      socket.off("viewer_count", onViewer);
+    };
+  }, [room, socket]);
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") return;
+    if (!room || room.startsWith("demo-")) {
+      const id = setInterval(() => {
+        setViewers((v) => Math.max(0, v + Math.floor(-3 + Math.random() * 7)));
+      }, 3000);
+      return () => clearInterval(id);
+    }
+  }, [room]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        if (!room) return;
+        const isObjectId = /^[0-9a-fA-F]{24}$/.test(room);
+        if (!isObjectId) return;
+        const res = await api.get(`/streams/${room}`);
+        const s = res.data?.data || res.data;
+        if (s?.playbackUrl && !cancelled) setUrl(s.playbackUrl);
+        if (s?.title && !cancelled) setTitle(s.title);
+        if (Array.isArray(s?.tags) && !cancelled) setTags(s.tags);
+        if (s?.category && !cancelled) setCategory(s.category);
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [room]);
 
   useEffect(() => {
     if (!statsOpen) return;
@@ -89,7 +189,10 @@ export default function WatchPage() {
           const v = videoRef.current as HTMLVideoElement & {
             webkitDroppedFrameCount?: number;
             webkitDecodedFrameCount?: number;
-            getVideoPlaybackQuality?: () => { droppedVideoFrames?: number; totalVideoFrames?: number };
+            getVideoPlaybackQuality?: () => {
+              droppedVideoFrames?: number;
+              totalVideoFrames?: number;
+            };
           };
           const q = v.getVideoPlaybackQuality?.();
           if (q) {
@@ -100,7 +203,10 @@ export default function WatchPage() {
               const cur = v.currentTime;
               setBufferLen(Math.max(0, Number((end - cur).toFixed(2))));
             }
-          } else if (typeof v.webkitDroppedFrameCount === "number" && typeof v.webkitDecodedFrameCount === "number") {
+          } else if (
+            typeof v.webkitDroppedFrameCount === "number" &&
+            typeof v.webkitDecodedFrameCount === "number"
+          ) {
             setDropped(v.webkitDroppedFrameCount || 0);
             const b = v.buffered;
             if (b && b.length) {
@@ -114,19 +220,41 @@ export default function WatchPage() {
       if (statsOpen) requestAnimationFrame(rafLoop);
     };
     const h = hlsRef.current;
-    const onFragLoaded = (_evt: unknown, data: { stats?: { loaded?: number; tload?: number } }) => {
+    const onFragLoaded = (
+      _evt: unknown,
+      data: { stats?: { loaded?: number; tload?: number } }
+    ) => {
       const bytes = data?.stats?.loaded || 0;
       const ms = data?.stats?.tload || 0;
-      if (bytes > 0 && ms > 0) setBitrate(Math.round((bytes * 8) / (ms / 1000) / 1000));
+      if (bytes > 0 && ms > 0)
+        setBitrate(Math.round((bytes * 8) / (ms / 1000) / 1000));
     };
-    (h as unknown as { on: (evt: string, cb: (evt: unknown, data: { stats?: { loaded?: number; tload?: number } }) => void) => void })?.on(Hls.Events.FRAG_LOADED, onFragLoaded);
+    (
+      h as unknown as {
+        on: (
+          evt: string,
+          cb: (
+            evt: unknown,
+            data: { stats?: { loaded?: number; tload?: number } }
+          ) => void
+        ) => void;
+      }
+    )?.on(Hls.Events.FRAG_LOADED, onFragLoaded);
     requestAnimationFrame(rafLoop);
     return () => {
-      (h as unknown as { off: (evt: string, cb: (evt: unknown, data: { stats?: { loaded?: number; tload?: number } }) => void) => void })?.off(Hls.Events.FRAG_LOADED, onFragLoaded);
+      (
+        h as unknown as {
+          off: (
+            evt: string,
+            cb: (
+              evt: unknown,
+              data: { stats?: { loaded?: number; tload?: number } }
+            ) => void
+          ) => void;
+        }
+      )?.off(Hls.Events.FRAG_LOADED, onFragLoaded);
     };
   }, [statsOpen]);
-
-  
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -150,81 +278,247 @@ export default function WatchPage() {
 
   return (
     <div className="min-h-screen p-2 md:p-4">
-      <div className={`mx-auto ${theater ? "max-w-6xl" : "max-w-[1280px]"} grid gap-3 ${theater ? "grid-cols-1" : "grid-cols-1 md:grid-cols-[minmax(0,1fr)_340px]"}`}>
-
+      <div
+        className={`mx-auto ${
+          theater ? "max-w-6xl" : "max-w-[1280px]"
+        } grid gap-3 ${
+          theater
+            ? "grid-cols-1"
+            : "grid-cols-1 md:grid-cols-[minmax(0,1fr)_340px]"
+        }`}
+      >
         <main>
           <Card>
             <CardContent className="p-4 space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2">
-                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Dán URL .m3u8 hoặc mp4" />
-                <Button type="button" onClick={play}>{loading ? "Đang tải..." : "Phát"}</Button>
+                <Input
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="Dán URL .m3u8 hoặc mp4"
+                />
+                <Button type="button" onClick={play}>
+                  {loading ? "Đang tải..." : "Phát"}
+                </Button>
               </div>
-              <div className="w-full bg-black rounded-md overflow-hidden" style={{ aspectRatio: "16/9" }}>
-                <video ref={videoRef} controls playsInline className="w-full h-full" preload="auto" />
+              <div
+                className="w-full bg-black rounded-md overflow-hidden"
+                style={{ aspectRatio: "16/9" }}
+              >
+                <video
+                  ref={videoRef}
+                  controls
+                  playsInline
+                  className="w-full h-full"
+                  preload="auto"
+                />
               </div>
-              <div className="flex flex-wrap items-center gap-2" aria-label="Thanh thông tin stream">
+              <div
+                className="flex flex-wrap items-center gap-2"
+                aria-label="Thanh thông tin stream"
+              >
                 <Badge variant="default">LIVE</Badge>
-                <span className="px-2 py-1 rounded bg-muted text-sm flex items-center gap-1"><Users className="size-4" />{viewers}</span>
-                <span className="px-2 py-1 rounded bg-muted text-sm">{followers} theo dõi</span>
-                <span className="px-2 py-1 rounded bg-muted text-sm">{likes} lượt thích</span>
-                <Button type="button" variant="outline" className="h-8" onClick={() => setTheater((v) => !v)}>
+                <span className="px-2 py-1 rounded bg-muted text-sm flex items-center gap-1">
+                  <Users className="size-4" />
+                  {viewers}
+                </span>
+                <span className="px-2 py-1 rounded bg-muted text-sm">
+                  {followers} theo dõi
+                </span>
+                <span className="px-2 py-1 rounded bg-muted text-sm">
+                  {likes} lượt thích
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setTheater((v) => !v)}
+                >
                   {theater ? "Thoát Theater" : "Theater"}
                 </Button>
-                <Button type="button" variant="outline" className="h-8" onClick={() => {
-                  if (!videoRef.current) return;
-                  videoRef.current.muted = !videoRef.current.muted;
-                  setIsMuted(videoRef.current.muted);
-                }}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => {
+                    if (!videoRef.current) return;
+                    videoRef.current.muted = !videoRef.current.muted;
+                    setIsMuted(videoRef.current.muted);
+                  }}
+                >
                   {isMuted ? "Bỏ mute" : "Mute"}
                 </Button>
-                <Button type="button" variant="outline" className="h-8" onClick={() => navigator.clipboard.writeText(shareLink).then(() => toast.success("Đã sao chép link")).catch(() => {})}><Share2 className="size-4 mr-1" />Chia sẻ</Button>
-                <Button type="button" variant="outline" className="h-8" onClick={() => setLikes((l) => l + 1)}><Heart className="size-4 mr-1" />Thả tim</Button>
-                <Button type="button" variant="outline" className="h-8" onClick={() => { setIsFollowing((f) => !f); setFollowers((n) => n + (isFollowing ? -1 : 1)); }}>{isFollowing ? "Bỏ theo dõi" : "Theo dõi"}</Button>
-                <Button type="button" variant="outline" className="h-8" onClick={() => setStatsOpen((s) => !s)} aria-label="Mở thống kê"><BarChart3 className="size-4 mr-1" />Stats</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() =>
+                    navigator.clipboard
+                      .writeText(shareLink)
+                      .then(() => toast.success("Đã sao chép link"))
+                      .catch(() => {})
+                  }
+                >
+                  <Share2 className="size-4 mr-1" />
+                  Chia sẻ
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setLikes((l) => l + 1)}
+                >
+                  <Heart className="size-4 mr-1" />
+                  Thả tim
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => {
+                    setIsFollowing((f) => !f);
+                    setFollowers((n) => n + (isFollowing ? -1 : 1));
+                  }}
+                >
+                  {isFollowing ? "Bỏ theo dõi" : "Theo dõi"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setStatsOpen((s) => !s)}
+                  aria-label="Mở thống kê"
+                >
+                  <BarChart3 className="size-4 mr-1" />
+                  Stats
+                </Button>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm mt-2" aria-label="Thông tin chi tiết stream">
+              <div
+                className="flex flex-wrap items-center gap-2 text-sm mt-2"
+                aria-label="Thông tin chi tiết stream"
+              >
                 <span className="font-semibold">{title}</span>
                 <span className="px-2 py-1 rounded bg-muted">{category}</span>
                 {tags.map((t) => (
-                  <span key={t} className="px-2 py-1 rounded bg-muted">#{t}</span>
+                  <span key={t} className="px-2 py-1 rounded bg-muted">
+                    #{t}
+                  </span>
                 ))}
-                <span className="px-2 py-1 rounded bg-muted">{language.toUpperCase()}</span>
-                <span className="px-2 py-1 rounded bg-muted">{new Date(Date.now() - liveStart).toISOString().substring(11,19)}</span>
+                <span className="px-2 py-1 rounded bg-muted">
+                  {language.toUpperCase()}
+                </span>
+                <span
+                  className="px-2 py-1 rounded bg-muted"
+                  suppressHydrationWarning={true}
+                >
+                  {liveStart
+                    ? new Date(Date.now() - liveStart)
+                        .toISOString()
+                        .substring(11, 19)
+                    : "00:00:00"}
+                </span>
               </div>
               {statsOpen ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mt-2" aria-label="Bảng thống kê">
-                  <div className="px-2 py-1 rounded border">Bitrate: {bitrate} kbps</div>
-                  <div className="px-2 py-1 rounded border">Buffer: {bufferLen}s</div>
-                  <div className="px-2 py-1 rounded border">Dropped: {dropped}</div>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mt-2"
+                  aria-label="Bảng thống kê"
+                >
+                  <div className="px-2 py-1 rounded border">
+                    Bitrate: {bitrate} kbps
+                  </div>
+                  <div className="px-2 py-1 rounded border">
+                    Buffer: {bufferLen}s
+                  </div>
+                  <div className="px-2 py-1 rounded border">
+                    Dropped: {dropped}
+                  </div>
                   <div className="px-2 py-1 rounded border">FPS: {fps}</div>
                 </div>
               ) : null}
               <div className="mt-2">
                 <div className="text-xs mb-1 flex gap-2">
-                  <button type="button" className={`h-8 px-3 rounded-md border ${shareMode === "link" ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setShareMode("link")}>Link</button>
-                  <button type="button" className={`h-8 px-3 rounded-md border ${shareMode === "embed" ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setShareMode("embed")}>Embed</button>
+                  <button
+                    type="button"
+                    className={`h-8 px-3 rounded-md border ${
+                      shareMode === "link"
+                        ? "bg-foreground text-background"
+                        : "bg-background"
+                    }`}
+                    onClick={() => setShareMode("link")}
+                  >
+                    Link
+                  </button>
+                  <button
+                    type="button"
+                    className={`h-8 px-3 rounded-md border ${
+                      shareMode === "embed"
+                        ? "bg-foreground text-background"
+                        : "bg-background"
+                    }`}
+                    onClick={() => setShareMode("embed")}
+                  >
+                    Embed
+                  </button>
                 </div>
                 {shareMode === "link" ? (
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-                    <Input value={shareLink} readOnly aria-label="Link chia sẻ" />
-                    <Button type="button" onClick={() => navigator.clipboard.writeText(shareLink).then(() => toast.success("Đã sao chép link")).catch(() => {})}>Sao chép</Button>
+                    <Input
+                      value={shareLink}
+                      readOnly
+                      aria-label="Link chia sẻ"
+                    />
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(shareLink)
+                          .then(() => toast.success("Đã sao chép link"))
+                          .catch(() => {})
+                      }
+                    >
+                      Sao chép
+                    </Button>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-                    <Input value={`<iframe src="/watch?room=${encodeURIComponent(room)}" width="880" height="495" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`} readOnly aria-label="Snippet nhúng" />
-                    <Button type="button" onClick={() => navigator.clipboard.writeText(`<iframe src="/watch?room=${encodeURIComponent(room)}" width="880" height="495" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`).then(() => toast.success("Đã sao chép snippet")).catch(() => {})}>Sao chép</Button>
+                    <Input
+                      value={`<iframe src="/watch?room=${encodeURIComponent(
+                        room
+                      )}" width="880" height="495" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`}
+                      readOnly
+                      aria-label="Snippet nhúng"
+                    />
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(
+                            `<iframe src="/watch?room=${encodeURIComponent(
+                              room
+                            )}" width="880" height="495" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`
+                          )
+                          .then(() => toast.success("Đã sao chép snippet"))
+                          .catch(() => {})
+                      }
+                    >
+                      Sao chép
+                    </Button>
                   </div>
                 )}
-                <div className="sr-only" aria-live="polite">Lượt thích hiện tại {likes}</div>
+                <div className="sr-only" aria-live="polite">
+                  Lượt thích hiện tại {likes}
+                </div>
               </div>
               <div className="flex items-center gap-3">
                 <Avatar className="size-10">
-                
-                  <AvatarFallback>{room.slice(0,1).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback>
+                    {room.slice(0, 1).toUpperCase()}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="flex-1">
                   <div className="font-semibold">{room}</div>
-                  <div className="text-sm text-muted-foreground">Mục tiêu: Xem stream của {room}</div>
+                  <div className="text-sm text-muted-foreground">
+                    Mục tiêu: Xem stream của {room}
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -237,9 +531,31 @@ export default function WatchPage() {
               <CardContent className="p-0">
                 <div className="flex items-center justify-between px-3 py-2 border-b">
                   <div className="text-sm font-medium">Trò chuyện</div>
-                  <Button variant="ghost" size="sm" onClick={() => setShowChat((v) => !v)}>{showChat ? "Ẩn" : "Hiện"}</Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowChat((v) => !v)}
+                  >
+                    {showChat ? "Ẩn" : "Hiện"}
+                  </Button>
                 </div>
-                {showChat ? <ChatBox streamId={room} followers={followers} likes={likes} isFollowing={isFollowing} onToggleFollow={() => { setIsFollowing((f) => !f); setFollowers((n) => n + (isFollowing ? -1 : 1)); }} onHeart={() => setLikes((l) => l + 1)} /> : <div className="p-3 text-sm text-muted-foreground">Đã ẩn chat</div>}
+                {showChat ? (
+                  <ChatBox
+                    streamId={room}
+                    followers={followers}
+                    likes={likes}
+                    isFollowing={isFollowing}
+                    onToggleFollow={() => {
+                      setIsFollowing((f) => !f);
+                      setFollowers((n) => n + (isFollowing ? -1 : 1));
+                    }}
+                    onHeart={() => setLikes((l) => l + 1)}
+                  />
+                ) : (
+                  <div className="p-3 text-sm text-muted-foreground">
+                    Đã ẩn chat
+                  </div>
+                )}
               </CardContent>
             </Card>
           </aside>

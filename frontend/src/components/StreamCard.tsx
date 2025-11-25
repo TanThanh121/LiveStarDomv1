@@ -15,7 +15,7 @@ export default function StreamCard({ stream }: StreamCardProps) {
       <CardContent>
         <CardTitle>{stream.title}</CardTitle>
         <Badge>{stream.category}</Badge>
-        <p>{stream.viewerCount} viewers</p>
+        <p>{stream.viewers} viewers</p>
       </CardContent>
     </Card>
   );
