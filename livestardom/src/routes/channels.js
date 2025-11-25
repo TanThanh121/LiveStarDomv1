@@ -10,6 +10,7 @@ const {
   updateChannel,
   deleteChannel,
   getMyChannel,
+  getChannelViewers,
 } = require("../controllers/channel/channelController");
 
 function validateObjectId(req, res, next) {
@@ -28,6 +29,7 @@ router.get("/@:customURL", getChannelByCustomURL);
 router.get("/me", authenticateToken, getMyChannel);
 
 // Sau cùng mới là get theo ID, giới hạn ID là ObjectId (24 hex)
+router.get("/:id/viewers", validateObjectId, getChannelViewers);
 router.get("/:id", validateObjectId, getChannelById);
 
 // Protected routes
