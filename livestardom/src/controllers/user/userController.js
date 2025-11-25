@@ -1,6 +1,9 @@
 const User = require("../../models/User");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
+const path = require("path");
+const { uploadAvatar } = require("../../middleware/upload");
+const fs = require("fs");
 
 // Lấy thông tin profile của user hiện tại
 const getUserProfile = async (req, res) => {
@@ -247,3 +250,20 @@ async function rotateStreamKey(req, res) {
 
 module.exports.becomeStreamer = becomeStreamer;
 module.exports.rotateStreamKey = rotateStreamKey;
+
+async function uploadAvatarHandler(req, res) {
+  uploadAvatar(req, res, async function (err) {
+    if (err) return res.status(400).json({ success: false, message: err.message });
+    try {
+      if (!req.file) return res.status(400).json({ success: false, message: "Không có file" });
+      const relative = `/uploads/avatars/${req.file.filename}`;
+      const user = await User.findByIdAndUpdate(req.userId, { avatar: relative }, { new: true }).select("-password");
+      if (!user) return res.status(404).json({ success: false, message: "Không tìm thấy user" });
+      res.json({ success: true, data: { avatar: user.avatar } });
+    } catch (e) {
+      res.status(500).json({ success: false, message: "Lỗi server" });
+    }
+  });
+}
+
+module.exports.uploadAvatar = uploadAvatarHandler;

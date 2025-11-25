@@ -8,6 +8,7 @@ const {
   becomeStreamer,
   rotateStreamKey
 } = require('../controllers/user/userController');
+const { uploadAvatar } = require('../controllers/user/userController');
 
 // Profile Management Routes
 
@@ -22,5 +23,6 @@ router.put('/change-password', authenticateToken, changePassword);
 
 router.put('/streamer', authenticateToken, becomeStreamer);
 router.post('/stream-key/rotate', authenticateToken, rotateStreamKey);
+router.post('/avatar', authenticateToken, uploadAvatar);
 
 module.exports = router;

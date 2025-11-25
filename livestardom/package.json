@@ -26,7 +26,7 @@
     "faker": "^6.6.6",
     "jsonwebtoken": "",
     "mongoose": "^8.18.0",
-    "multer": "",
+    "multer": "^2.0.2",
     "node-media-server": "^4.1.0",
     "socket.io": ""
   },
