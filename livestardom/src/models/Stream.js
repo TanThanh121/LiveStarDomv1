@@ -383,3 +383,22 @@ streamSchema.statics.deleteStream = async function (streamId, streamerId) {
 const Stream = mongoose.model("Stream", streamSchema);
 
 module.exports = Stream;
+
+streamSchema.statics.applyViewersDelta = async function (streamId, incDelta = 0, decDelta = 0) {
+  const s = await this.findById(streamId);
+  if (!s) return null;
+  if (!s.isLive) return s;
+  const net = (incDelta || 0) - (decDelta || 0);
+  let nextViewers = s.viewers + net;
+  if (nextViewers < 0) nextViewers = 0;
+  s.viewers = nextViewers;
+  const addViews = incDelta || 0;
+  s.totalViews += addViews;
+  if (s.viewers > s.peakViewers) s.peakViewers = s.viewers;
+  await s.save();
+  if (addViews > 0) {
+    const Channel = mongoose.model("Channel");
+    await Channel.findByIdAndUpdate(s.channel, { $inc: { totalViews: addViews } });
+  }
+  return s;
+};

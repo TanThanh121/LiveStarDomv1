@@ -1,6 +1,6 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken } = require("../middleware/auth");
 const {
   createStream,
   getLiveStreams,
@@ -8,14 +8,19 @@ const {
   getStreamByChannel,
   updateStream,
   endStream,
-} = require('../controllers/stream/streamController');
+  getViewersCount,
+  increaseViewersREST,
+  decreaseViewersREST,
+} = require("../controllers/stream/streamController");
 
-router.post('/', authenticateToken, createStream);
-router.get('/live', getLiveStreams);
-router.get('/:id', getStreamById);
-router.get('/channel/:id', getStreamByChannel);
-router.put('/:id', authenticateToken, updateStream);
-router.put('/:id/end', authenticateToken, endStream);
+router.post("/", authenticateToken, createStream);
+router.get("/live", getLiveStreams);
+router.get("/:id", getStreamById);
+router.get("/channel/:id", getStreamByChannel);
+router.put("/:id", authenticateToken, updateStream);
+router.put("/:id/end", authenticateToken, endStream);
+router.get("/:id/viewers", getViewersCount);
+router.post("/:id/viewers/increase", increaseViewersREST);
+router.post("/:id/viewers/decrease", decreaseViewersREST);
 
 module.exports = router;
-

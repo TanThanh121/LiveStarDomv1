@@ -1,10 +1,12 @@
 const express = require("express");
+const http = require("http");
 const path = require("path");
 const cors = require("cors");
 const mongoose = require("mongoose");
 require("dotenv").config();
 
 const app = express();
+const httpServer = http.createServer(app);
 
 // Middleware
 app.use(cors());
@@ -91,7 +93,10 @@ const startServer = async () => {
     } catch (e) {
       console.log("⚠️ NodeMediaServer not started:", e.message);
     }
-    app.listen(PORT, () => {
+    const { Server } = require("socket.io");
+    const io = new Server(httpServer, { cors: { origin: "*" } });
+    require("./realtime/viewers").attach(io);
+    httpServer.listen(PORT, () => {
       console.log(`🚀 Server is running on port ${PORT}`);
       console.log(`📍 Health check: http://localhost:${PORT}/health`);
       console.log(`🔐 Auth endpoints:`);
