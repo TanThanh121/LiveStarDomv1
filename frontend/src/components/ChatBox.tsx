@@ -1,20 +1,58 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import type { KeyboardEvent } from "react";
 import { useSocket } from "@/hooks/useSocket";
-import { Avatar } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Textarea } from "@/components/ui/textarea";
 import { Message } from "@/types";
+import { Heart, Users } from "lucide-react";
+import { useUserStore } from "@/stores/userStore";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 interface ChatBoxProps {
   streamId: string;
+  followers?: number;
+  likes?: number;
+  isFollowing?: boolean;
+  onToggleFollow?: () => void;
+  onHeart?: () => void;
 }
 
-export default function ChatBox({ streamId }: ChatBoxProps) {
+export default function ChatBox({ streamId, followers, likes, isFollowing, onToggleFollow, onHeart }: ChatBoxProps) {
   const { socket, typingUsers, startTyping, stopTyping } = useSocket();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const [hearts, setHearts] = useState<number[]>([]);
+  const [tab, setTab] = useState<"chat" | "users">("chat");
+  const me = useUserStore((s) => s.user);
+  const users = useMemo(() => ([
+    { id: "1", username: "Streamer", role: "streamer" },
+    { id: "2", username: "Moderator", role: "mod" },
+    { id: "3", username: "VIPUser", role: "vip" },
+    { id: "4", username: "ViewerOne", role: "viewer" },
+    { id: "5", username: "ViewerTwo", role: "viewer" },
+  ]), []);
+  const [roleFilter, setRoleFilter] = useState<"all" | "streamer" | "mod" | "vip" | "viewer">("all");
+  const filteredUsers = useMemo(() => roleFilter === "all" ? users : users.filter((u) => u.role === roleFilter), [roleFilter, users]);
+  const [heartsCount, setHeartsCount] = useState<Record<string, number>>({});
+  const topFans = useMemo(() => Object.entries(heartsCount).sort((a,b) => b[1] - a[1]).slice(0,5), [heartsCount]);
+  const roleOf = (username: string) => users.find((u) => u.username === username)?.role;
+  const [pinned, setPinned] = useState<Message | null>(null);
+  const [slowMode, setSlowMode] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const mentionOptions = useMemo(() => {
+    const atIdx = input.lastIndexOf("@");
+    if (atIdx >= 0) {
+      const q = input.slice(atIdx + 1).trim();
+      if (q.length > 0) {
+        return users.map((u) => u.username).filter((n) => n.toLowerCase().startsWith(q.toLowerCase())).slice(0,5);
+      }
+    }
+    return [] as string[];
+  }, [input, users]);
+  const mentionOpen = mentionOptions.length > 0;
 
   useEffect(() => {
     socket.emit("join", streamId);
@@ -29,10 +67,20 @@ export default function ChatBox({ streamId }: ChatBoxProps) {
   }, [streamId, socket]);
 
   const sendMessage = () => {
+    if (cooldown > 0 || !input.trim()) return;
     if (input.trim()) {
       socket.emit("message", { streamId, text: input });
+      const localMsg: Message = {
+        id: String(Date.now()),
+        text: input,
+        user: { username: me?.username || "Bạn", avatar: (me?.avatar as string) || "" },
+      };
+      setMessages((prev) => [...prev, localMsg]);
       setInput("");
       stopTyping(streamId);
+      if (slowMode) {
+        setCooldown(5);
+      }
     }
   };
 
@@ -41,31 +89,163 @@ export default function ChatBox({ streamId }: ChatBoxProps) {
     startTyping(streamId);
   };
 
+  const dropHeart = () => {
+    setHearts((h) => [...h, Date.now()]);
+    setTimeout(() => {
+      setHearts((h) => h.slice(1));
+    }, 1200);
+    const name = me?.username || "Bạn";
+    setHeartsCount((prev) => ({ ...prev, [name]: (prev[name] ?? 0) + 1 }));
+    onHeart?.();
+  };
+
+  useEffect(() => {
+    if (!slowMode || cooldown <= 0) return;
+    const t = setInterval(() => setCooldown((c) => c - 1), 1000);
+    return () => clearInterval(t);
+  }, [slowMode, cooldown]);
+
+  
+
   return (
-    <div className="w-full md:w-80 border-l p-4">
-      <div className="space-y-2 overflow-y-auto h-[calc(100vh-100px)]">
-        {messages.map((msg) => (
-          <div key={msg.id} className="flex items-center space-x-2">
-            <Avatar>
-              <img src={msg.user.avatar} alt={msg.user.username} />
-            </Avatar>
-            <span>
-              {msg.user.username}: {msg.text}
-            </span>
+    <div className="w-full md:w-80 border-l">
+      <div className="px-3 pt-2 border-b">
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-medium">Trò chuyện</div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-muted"><Users className="size-3" />{followers ?? 0}</span>
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-muted"><Heart className="size-3" />{likes ?? 0}</span>
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={dropHeart}>❤️</button>
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={onToggleFollow}>{isFollowing ? "Bỏ theo dõi" : "Theo dõi"}</button>
           </div>
-        ))}
+        </div>
+        <div className="mt-2 flex gap-2 text-xs">
+          <button type="button" className={`px-2 py-1 rounded ${tab === "chat" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setTab("chat")}>Chat</button>
+          <button type="button" className={`px-2 py-1 rounded ${tab === "users" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setTab("users")}>Người xem</button>
+          <button type="button" className={`ml-auto px-2 py-1 rounded border ${slowMode ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setSlowMode((s) => !s)} aria-label="Slow mode">Slow-mode {slowMode ? `(${cooldown}s)` : ""}</button>
+        </div>
       </div>
-      <Input
-        value={input}
-        onChange={handleInputChange}
-        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) =>
-          e.key === "Enter" && sendMessage()
-        }
-        placeholder="Gửi tin nhắn..."
-      />
-      {typingUsers.length > 0 && (
-        <p className="text-sm">{typingUsers.join(", ")} đang gõ...</p>
-      )}
+      <div className="relative">
+        {tab === "chat" ? (
+          <div className="space-y-3 overflow-y-auto h-[calc(100vh-220px)] p-4">
+            {pinned ? (
+              <div className="mb-2 p-2 rounded border bg-muted">
+                <div className="text-xs text-muted-foreground">Đã ghim</div>
+                <div className="flex items-start gap-2">
+                  <Avatar className="size-7">
+                    {pinned.user.avatar ? <AvatarImage src={pinned.user.avatar} alt={pinned.user.username} /> : null}
+                    <AvatarFallback>{pinned.user.username?.slice(0,1)?.toUpperCase() || "U"}</AvatarFallback>
+                  </Avatar>
+                  <div className="text-sm leading-relaxed">{pinned.text}</div>
+                </div>
+              </div>
+            ) : null}
+            {messages.map((msg) => (
+              <div key={msg.id} className="group flex items-start gap-2">
+                <Avatar className="size-7">
+                  {msg.user.avatar ? <AvatarImage src={msg.user.avatar} alt={msg.user.username} /> : null}
+                  <AvatarFallback>{msg.user.username?.slice(0,1)?.toUpperCase() || "U"}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1">
+                  <div className="text-xs text-muted-foreground flex items-center gap-2">
+                    <span className="font-medium text-foreground">{msg.user.username}</span>
+                    {roleOf(msg.user.username) ? (
+                      <Badge variant={roleOf(msg.user.username) === "viewer" ? "outline" : "secondary"} className={roleOf(msg.user.username) === "mod" ? "bg-green-500 text-white border-transparent" : roleOf(msg.user.username) === "vip" ? "bg-purple-500 text-white border-transparent" : undefined}>
+                        {roleOf(msg.user.username) as string}
+                      </Badge>
+                    ) : null}
+                    <span className="ml-auto">{new Date().toLocaleTimeString().slice(0,5)}</span>
+                  </div>
+                  <div className={`text-sm leading-relaxed ${roleOf(msg.user.username) === "streamer" || roleOf(msg.user.username) === "mod" ? "bg-muted p-2 rounded" : ""}`}>{msg.text}</div>
+                  {(roleOf(msg.user.username) === "streamer" || roleOf(msg.user.username) === "mod") ? (
+                    <div className="opacity-0 group-hover:opacity-100 transition text-xs mt-1">
+                      <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setPinned(msg)}>Ghim</button>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="h-[calc(100vh-220px)] p-4 space-y-2">
+            <div className="mb-2 flex flex-wrap gap-2 text-xs">
+              <button type="button" className={`px-2 py-1 rounded ${roleFilter === "all" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("all")}>Tất cả</button>
+              <button type="button" className={`px-2 py-1 rounded ${roleFilter === "streamer" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("streamer")}>Streamer</button>
+              <button type="button" className={`px-2 py-1 rounded ${roleFilter === "mod" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("mod")}>Mod</button>
+              <button type="button" className={`px-2 py-1 rounded ${roleFilter === "vip" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("vip")}>VIP</button>
+              <button type="button" className={`px-2 py-1 rounded ${roleFilter === "viewer" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("viewer")}>Viewer</button>
+            </div>
+            <div className="overflow-y-auto space-y-2">
+              {filteredUsers.map((u) => (
+                <div key={u.id} className="flex items-center gap-2">
+                  <Avatar className="size-6">
+                    {u.avatar ? <AvatarImage src={u.avatar} alt={u.username} /> : null}
+                    <AvatarFallback>{u.username.slice(0,1).toUpperCase()}</AvatarFallback>
+                  </Avatar>
+                  <div className="text-sm">{u.username}</div>
+                  {u.role ? (
+                    <Badge variant={u.role === "viewer" ? "outline" : "secondary"} className={u.role === "mod" ? "bg-green-500 text-white border-transparent" : u.role === "vip" ? "bg-purple-500 text-white border-transparent" : undefined}>
+                      {u.role}
+                    </Badge>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="pointer-events-none absolute bottom-12 left-0 right-0 h-24">
+          {hearts.map((k) => (
+            <div key={k} className="absolute left-1/2 -translate-x-1/2 animate-bounce text-xl">❤️</div>
+          ))}
+        </div>
+        <div className="px-4 pb-2 border-t">
+          <div className="text-xs font-medium mb-1">Top fan</div>
+          {topFans.length === 0 ? (
+            <div className="text-xs text-muted-foreground">Chưa có ai thả tim</div>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {topFans.map(([name, count], idx) => (
+                <li key={name} className="flex items-center gap-2">
+                  <span className="text-muted-foreground">#{idx + 1}</span>
+                  <span className="font-medium">{name}</span>
+                  <Badge variant="outline" className="ml-auto">❤️ {count}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <div className="p-3 space-y-2">
+        <Textarea
+          value={input}
+          onChange={(e) => handleInputChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              sendMessage();
+            }
+          }}
+          rows={3}
+          placeholder="Nhập tin nhắn (Enter để gửi, Shift+Enter xuống dòng)"
+        />
+        {mentionOpen ? (
+          <div className="mt-1 border rounded bg-popover shadow-sm p-2 text-sm">
+            {mentionOptions.map((n) => (
+              <button key={n} type="button" className="block w-full text-left px-2 py-1 rounded hover:bg-muted" onClick={() => setInput((t) => t.replace(/@[^\s]*$/, `@${n} `))}>@{n}</button>
+            ))}
+          </div>
+        ) : null}
+        <div className="flex items-center gap-2 text-sm">
+          <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setInput((t) => t + " 😀")}>😀</button>
+          <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setInput((t) => t + " ❤️")}>❤️</button>
+          <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setInput((t) => t + " 😂")}>😂</button>
+          <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setInput((t) => t + " 👍")}>👍</button>
+          <Button type="button" className="ml-auto" onClick={sendMessage} disabled={cooldown > 0}>{cooldown > 0 ? `Gửi (${cooldown}s)` : "Gửi"}</Button>
+        </div>
+        {typingUsers.length > 0 && (
+          <p className="text-xs text-muted-foreground mt-1">{typingUsers.join(", ")} đang gõ...</p>
+        )}
+      </div>
     </div>
   );
 }
