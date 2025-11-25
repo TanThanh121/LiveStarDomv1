@@ -48,6 +48,8 @@ export default function Register() {
     defaultValues: { username: "", email: "", password: "", displayName: "" },
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const router = useRouter();
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -78,6 +80,13 @@ export default function Register() {
       toast.error(message);
     }
   };
+
+  useEffect(() => {
+    if (!avatarFile) return;
+    const reader = new FileReader();
+    reader.onload = () => setAvatarPreview(reader.result as string);
+    reader.readAsDataURL(avatarFile);
+  }, [avatarFile]);
 
   const token = useAuthStore((s) => s.token);
   useEffect(() => {
@@ -174,6 +183,19 @@ export default function Register() {
                   </FormItem>
                 )}
               />
+              <div className="space-y-2">
+                <div className="text-sm font-medium">Ảnh đại diện (tuỳ chọn)</div>
+                <div className="flex items-center gap-2">
+                  <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  <Button type="button" variant="outline" onClick={() => toast.info("Upload avatar sẽ khả dụng khi backend sẵn sàng")}>Upload</Button>
+                </div>
+                {avatarPreview ? (
+                  <div className="mt-2">
+                    <img src={avatarPreview} alt="preview" className="w-20 h-20 rounded-md object-cover border" />
+                  </div>
+                ) : null}
+                <div className="text-xs text-muted-foreground">Bạn có thể cập nhật avatar sau tại trang Tài khoản.</div>
+              </div>
               <Button
                 type="submit"
                 className="w-full transition-transform hover:scale-[1.01] hover:shadow-sm"

@@ -13,17 +13,10 @@ function Avatar({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function AvatarImage({
-  className,
-  alt = "",
-  ...props
-}: React.ComponentProps<"img">) {
+function AvatarImage({ className, alt = "", src, ...props }: React.ComponentProps<"img">) {
+  if (!src) return null;
   return (
-    <img
-      className={cn("h-full w-full object-cover", className)}
-      alt={alt}
-      {...props}
-    />
+    <img className={cn("h-full w-full object-cover", className)} alt={alt} src={src} {...props} />
   );
 }
 
