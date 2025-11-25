@@ -1,4 +1,5 @@
 const Channel = require("../../models/Channel");
+const { getChannelCounts } = require("../../realtime/viewers");
 
 // Helper: chuẩn hóa customURL
 function normalizeCustomURL(value) {
@@ -227,5 +228,20 @@ module.exports = {
   createChannel,
   updateChannel,
   deleteChannel,
-  getMyChannel, // thêm export
+  getMyChannel,
+  getChannelViewers,
 };
+
+async function getChannelViewers(req, res) {
+  try {
+    const channel = await Channel.findById(req.params.id);
+    if (!channel)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy channel" });
+    const { current, peak } = getChannelCounts(req.params.id);
+    res.json({ success: true, data: { current, peak } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}

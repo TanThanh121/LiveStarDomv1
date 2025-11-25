@@ -42,6 +42,7 @@ const channelRoutes = require("./routes/channels");
 const followRoutes = require("./routes/follows");
 const streamRoutes = require("./routes/streams");
 const scheduleRoutes = require("./routes/schedules");
+const chatRoutes = require("./routes/chats");
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -50,6 +51,7 @@ app.use("/api/channels", channelRoutes);
 app.use("/api/follows", followRoutes);
 app.use("/api/streams", streamRoutes);
 app.use("/api/schedules", scheduleRoutes);
+app.use("/api/chats", chatRoutes);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -95,6 +97,7 @@ const startServer = async () => {
     }
     const { Server } = require("socket.io");
     const io = new Server(httpServer, { cors: { origin: "*" } });
+    app.set("io", io);
     require("./realtime/viewers").attach(io);
     httpServer.listen(PORT, () => {
       console.log(`🚀 Server is running on port ${PORT}`);
