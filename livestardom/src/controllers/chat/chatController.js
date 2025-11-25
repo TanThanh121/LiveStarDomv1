@@ -25,9 +25,18 @@ async function postMessage(req, res) {
   try {
     const payload = { stream: req.params.id, user: req.userId, message: req.body.message, type: req.body.type, metadata: req.body.metadata };
     const msg = await Chat.createMessage(payload);
+    const full = await Chat.findById(msg._id).populate("user", "username avatar");
+    const data = {
+      id: String(full._id),
+      text: String(full.message),
+      user: {
+        username: String(full.user?.username || "Khách"),
+        avatar: String(full.user?.avatar || ""),
+      },
+    };
     const io = req.app.get("io");
-    if (io) io.to(`chat:${req.params.id}`).emit("chat_message", serialize(msg));
-    res.status(201).json({ success: true, data: serialize(msg) });
+    if (io) io.to(`chat:${req.params.id}`).emit("chat_message", data);
+    res.status(201).json({ success: true, data });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
@@ -36,9 +45,18 @@ async function postMessage(req, res) {
 async function highlightMessage(req, res) {
   try {
     const msg = await Chat.highlightMessage(req.params.id, req.userId);
+    const full = await Chat.findById(msg._id).populate("user", "username avatar");
+    const data = {
+      id: String(full._id),
+      text: String(full.message),
+      user: {
+        username: String(full.user?.username || "Khách"),
+        avatar: String(full.user?.avatar || ""),
+      },
+    };
     const io = req.app.get("io");
-    if (io) io.to(`chat:${msg.stream}`).emit("chat_highlight", serialize(msg));
-    res.json({ success: true, data: serialize(msg) });
+    if (io) io.to(`chat:${msg.stream}`).emit("chat_highlight", data);
+    res.json({ success: true, data });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

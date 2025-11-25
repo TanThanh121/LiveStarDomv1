@@ -30,7 +30,8 @@ async function join(io, socket, streamId) {
   }
   let ch = streamChannel.get(streamId);
   if (!ch) {
-    const isObjectId = typeof streamId === "string" && /^[0-9a-fA-F]{24}$/.test(streamId);
+    const isObjectId =
+      typeof streamId === "string" && /^[0-9a-fA-F]{24}$/.test(streamId);
     if (isObjectId) {
       try {
         const s = await Stream.findById(streamId).select("channel isLive");
@@ -74,6 +75,22 @@ function attach(io) {
     });
     socket.on("leave_stream", () => leave(io, socket));
     socket.on("disconnect", () => leave(io, socket));
+    socket.on("join", (streamId) => {
+      if (typeof streamId === "string") join(io, socket, streamId);
+    });
+    socket.on("leave", () => leave(io, socket));
+    socket.on("typing", (data) => {
+      const room = typeof data === "string" ? data : String(data?.room || "");
+      const user =
+        typeof data === "string" ? "Khách" : String(data?.user || "Khách");
+      if (room) io.to(`chat:${room}`).emit("typing", user);
+    });
+    socket.on("stopTyping", (data) => {
+      const room = typeof data === "string" ? data : String(data?.room || "");
+      const user =
+        typeof data === "string" ? "Khách" : String(data?.user || "Khách");
+      if (room) io.to(`chat:${room}`).emit("stopTyping", user);
+    });
   });
   setInterval(() => {
     for (const [streamId, set] of rooms.entries()) {
