@@ -4,10 +4,15 @@ const rooms = new Map();
 const peaks = new Map();
 const deltas = new Map();
 const manualCounts = new Map();
+const streamChannel = new Map();
+const channelRooms = new Map();
+const channelStreams = new Map();
+const channelPeaks = new Map();
 
-function join(io, socket, streamId) {
+async function join(io, socket, streamId) {
   const room = `stream:${streamId}`;
   socket.join(room);
+  socket.join(`chat:${streamId}`);
   socket.data.streamId = streamId;
   if (!rooms.has(streamId)) rooms.set(streamId, new Set());
   const set = rooms.get(streamId);
@@ -22,6 +27,27 @@ function join(io, socket, streamId) {
     if (!deltas.has(streamId)) deltas.set(streamId, { inc: 0, dec: 0 });
     const d = deltas.get(streamId);
     d.inc += 1;
+  }
+  let ch = streamChannel.get(streamId);
+  if (!ch) {
+    const isObjectId =
+      typeof streamId === "string" && /^[0-9a-fA-F]{24}$/.test(streamId);
+    if (isObjectId) {
+      try {
+        const s = await Stream.findById(streamId).select("channel isLive");
+        if (!s || !s.isLive) return;
+        ch = String(s.channel);
+        streamChannel.set(streamId, ch);
+        if (!channelStreams.has(ch)) channelStreams.set(ch, new Set());
+        channelStreams.get(ch).add(streamId);
+      } catch (_) {}
+    }
+  }
+  if (ch) {
+    const chRoom = `channel:${ch}`;
+    socket.join(chRoom);
+    if (!channelRooms.has(ch)) channelRooms.set(ch, new Set());
+    channelRooms.get(ch).add(socket.id);
   }
 }
 
@@ -49,6 +75,22 @@ function attach(io) {
     });
     socket.on("leave_stream", () => leave(io, socket));
     socket.on("disconnect", () => leave(io, socket));
+    socket.on("join", (streamId) => {
+      if (typeof streamId === "string") join(io, socket, streamId);
+    });
+    socket.on("leave", () => leave(io, socket));
+    socket.on("typing", (data) => {
+      const room = typeof data === "string" ? data : String(data?.room || "");
+      const user =
+        typeof data === "string" ? "Khách" : String(data?.user || "Khách");
+      if (room) io.to(`chat:${room}`).emit("typing", user);
+    });
+    socket.on("stopTyping", (data) => {
+      const room = typeof data === "string" ? data : String(data?.room || "");
+      const user =
+        typeof data === "string" ? "Khách" : String(data?.user || "Khách");
+      if (room) io.to(`chat:${room}`).emit("stopTyping", user);
+    });
   });
   setInterval(() => {
     for (const [streamId, set] of rooms.entries()) {
@@ -58,6 +100,25 @@ function attach(io) {
         : set.size;
       const peak = peaks.get(streamId) || current;
       io.to(room).emit("viewer_count", { streamId, current, peak });
+    }
+    for (const [ch, sockets] of channelRooms.entries()) {
+      const chRoom = `channel:${ch}`;
+      const sids = channelStreams.get(ch) || new Set();
+      let total = 0;
+      for (const sid of sids) {
+        total += manualCounts.has(sid)
+          ? manualCounts.get(sid)
+          : rooms.has(sid)
+          ? rooms.get(sid).size
+          : 0;
+      }
+      const cpeak = channelPeaks.get(ch) || 0;
+      if (total > cpeak) channelPeaks.set(ch, total);
+      io.to(chRoom).emit("channel_viewer_count", {
+        channelId: ch,
+        current: total,
+        peak: channelPeaks.get(ch) || total,
+      });
     }
   }, 2000);
 
@@ -85,6 +146,20 @@ function getCounts(streamId) {
   return { current, peak };
 }
 
+function getChannelCounts(channelId) {
+  const sids = channelStreams.get(String(channelId)) || new Set();
+  let total = 0;
+  for (const sid of sids) {
+    total += manualCounts.has(sid)
+      ? manualCounts.get(sid)
+      : rooms.has(sid)
+      ? rooms.get(sid).size
+      : 0;
+  }
+  const peak = channelPeaks.get(String(channelId)) || total;
+  return { current: total, peak };
+}
+
 function incManual(streamId) {
   manualCounts.set(streamId, (manualCounts.get(streamId) || 0) + 1);
   if (!deltas.has(streamId)) deltas.set(streamId, { inc: 0, dec: 0 });
@@ -105,4 +180,4 @@ function decManual(streamId) {
   d.dec += 1;
 }
 
-module.exports = { attach, getCounts, incManual, decManual };
+module.exports = { attach, getCounts, getChannelCounts, incManual, decManual };

@@ -3,7 +3,9 @@ export interface Stream {
   title: string;
   thumbnail: string;
   category: string;
-  viewerCount: number;
+  viewers: number;
+  playbackUrl?: string;
+  channel?: { name?: string; customURL?: string };
 }
 
 export interface Message {

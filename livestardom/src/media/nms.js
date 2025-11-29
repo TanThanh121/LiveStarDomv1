@@ -1,9 +1,22 @@
 const path = require("path");
+const fs = require("fs");
 const mongoose = require("mongoose");
 const NodeMediaServer = require("node-media-server");
+const { spawn } = require("child_process");
 
 function startNMS() {
   const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
+  const mediaRoot = process.env.MEDIA_ROOT
+    ? path.resolve(process.env.MEDIA_ROOT)
+    : path.join(process.cwd(), "media");
+  console.log("[NMS] ffmpeg:", ffmpegPath);
+  console.log("[NMS] mediaRoot:", mediaRoot);
+  try {
+    if (!fs.existsSync(mediaRoot)) fs.mkdirSync(mediaRoot, { recursive: true });
+    const liveDir = path.join(mediaRoot, "live");
+    if (!fs.existsSync(liveDir)) fs.mkdirSync(liveDir, { recursive: true });
+  } catch {}
+
   const config = {
     rtmp: {
       port: 1935,
@@ -14,7 +27,7 @@ function startNMS() {
     },
     http: {
       port: 8000,
-      mediaroot: path.join(process.cwd(), "media"),
+      mediaroot: mediaRoot,
       allow_origin: "*",
     },
     trans: {
@@ -23,6 +36,8 @@ function startNMS() {
         {
           app: "live",
           hls: true,
+          vcodec: "libx264",
+          acodec: "aac",
           hlsFlags: "[hls_time=2:hls_list_size=6:hls_flags=delete_segments]",
         },
       ],
@@ -30,23 +45,27 @@ function startNMS() {
   };
 
   const nms = new NodeMediaServer(config);
+  const ffmpegProcs = new Map();
 
-  nms.on("prePublish", async (id, streamPath) => {
+  nms.on("prePublish", async (session) => {
     try {
-      const key = streamPath.split("/").pop();
+      const key = String(
+        session.streamName || (session.streamPath || "").split("/").pop()
+      );
+      console.log("[NMS] prePublish key:", key, "path:", session.streamPath);
       const User = mongoose.model("User");
       const Channel = mongoose.model("Channel");
       const Stream = mongoose.model("Stream");
 
       const user = await User.findOne({ streamKey: key });
-      if (!user) return nms.getSession(id).reject();
+      if (!user) return session.close();
       const channel = await Channel.findOne({ owner: user._id });
-      if (!channel) return nms.getSession(id).reject();
+      if (!channel) return session.close();
       const existingLive = await Stream.findOne({
         channel: channel._id,
         isLive: true,
       });
-      if (existingLive) return nms.getSession(id).reject();
+      if (existingLive) return session.close();
 
       const data = {
         title: "Live",
@@ -55,18 +74,58 @@ function startNMS() {
         streamer: user._id,
         category: channel.category || "gaming",
         tags: channel.tags || [],
-        streamPath,
+        streamPath: session.streamPath,
         streamKey: key,
       };
       await Stream.createStream(data);
+      // Spawn ffmpeg manually to generate HLS
+      try {
+        const inputUrl = `rtmp://127.0.0.1:1935/live/${key}`;
+        const outFile = path.join(mediaRoot, "live", `${key}.m3u8`);
+        const args = [
+          "-y",
+          "-i",
+          inputUrl,
+          "-c:v",
+          "libx264",
+          "-preset",
+          "veryfast",
+          "-tune",
+          "zerolatency",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "128k",
+          "-ar",
+          "44100",
+          "-f",
+          "hls",
+          "-hls_time",
+          "2",
+          "-hls_list_size",
+          "6",
+          "-hls_flags",
+          "delete_segments",
+          outFile,
+        ];
+        const proc = spawn(ffmpegPath, args, { stdio: "ignore" });
+        ffmpegProcs.set(key, proc);
+        proc.on("exit", () => {
+          ffmpegProcs.delete(key);
+        });
+      } catch {}
     } catch (_) {
-      nms.getSession(id).reject();
+      try {
+        session.close();
+      } catch {}
     }
   });
 
-  nms.on("donePublish", async (id, streamPath) => {
+  nms.on("donePublish", async (session) => {
     try {
-      const key = streamPath.split("/").pop();
+      const key = String(
+        session.streamName || (session.streamPath || "").split("/").pop()
+      );
       const User = mongoose.model("User");
       const Stream = mongoose.model("Stream");
       const user = await User.findOne({ streamKey: key });
@@ -74,6 +133,13 @@ function startNMS() {
       const live = await Stream.findOne({ streamer: user._id, isLive: true });
       if (!live) return;
       await Stream.endStream(live._id, user._id);
+      const proc = ffmpegProcs.get(key);
+      if (proc) {
+        try {
+          proc.kill("SIGTERM");
+        } catch {}
+        ffmpegProcs.delete(key);
+      }
     } catch (_) {}
   });
 

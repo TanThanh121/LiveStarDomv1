@@ -7,9 +7,7 @@ async function createStream(req, res) {
     const stream = await Stream.createStream(data);
     const sp = stream.streamPath || "";
     const key = stream.streamKey || sp.split("/").pop();
-    const playbackUrl = key
-      ? `http://localhost:8000/live/${key}/index.m3u8`
-      : null;
+    const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
     res.json({ success: true, data: { ...stream.toObject(), playbackUrl } });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -23,9 +21,7 @@ async function getLiveStreams(req, res) {
     const streams = (result.streams || []).map((s) => {
       const sp = s.streamPath || "";
       const key = s.streamKey || sp.split("/").pop();
-      const playbackUrl = key
-        ? `http://localhost:8000/live/${key}/index.m3u8`
-        : null;
+      const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
       return { ...s.toObject(), playbackUrl };
     });
     res.json({
@@ -42,9 +38,7 @@ async function getStreamById(req, res) {
     const stream = await Stream.getStreamById(req.params.id);
     const sp = stream.streamPath || "";
     const key = stream.streamKey || sp.split("/").pop();
-    const playbackUrl = key
-      ? `http://localhost:8000/live/${key}/index.m3u8`
-      : null;
+    const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
     res.json({ success: true, data: { ...stream.toObject(), playbackUrl } });
   } catch (error) {
     res.status(404).json({ success: false, message: error.message });
@@ -57,9 +51,7 @@ async function getStreamByChannel(req, res) {
     if (!stream) return res.json({ success: true, data: null });
     const sp = stream.streamPath || "";
     const key = stream.streamKey || sp.split("/").pop();
-    const playbackUrl = key
-      ? `http://localhost:8000/live/${key}/index.m3u8`
-      : null;
+    const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
     res.json({ success: true, data: { ...stream.toObject(), playbackUrl } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -75,9 +67,7 @@ async function updateStream(req, res) {
     );
     const sp = stream.streamPath || "";
     const key = stream.streamKey || sp.split("/").pop();
-    const playbackUrl = key
-      ? `http://localhost:8000/live/${key}/index.m3u8`
-      : null;
+    const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
     res.json({ success: true, data: { ...stream.toObject(), playbackUrl } });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

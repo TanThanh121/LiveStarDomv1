@@ -65,6 +65,17 @@ export default function Register() {
           .getState()
           .setUser({ id: user.id, username: user.username, role: user.role });
       }
+      if (avatarFile) {
+        try {
+          const fd = new FormData();
+          fd.append("avatar", avatarFile);
+          const up = await api.post("/users/avatar", fd, { headers: { "Content-Type": "multipart/form-data" } });
+          const relative = up.data?.data?.avatar ?? up.data?.avatar;
+          const backendBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "").replace(/\/api$/, "") || "http://localhost:4000";
+          const full = relative?.startsWith("/uploads") ? `${backendBase}${relative}` : relative;
+          useUserStore.getState().setUser({ id: user?.id, username: user?.username, role: user?.role, avatar: full });
+        } catch {}
+      }
       toast.success("Đăng ký thành công");
       router.replace("/");
     } catch (err) {
@@ -185,10 +196,25 @@ export default function Register() {
               />
               <div className="space-y-2">
                 <div className="text-sm font-medium">Ảnh đại diện (tuỳ chọn)</div>
-                <div className="flex items-center gap-2">
-                  <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} className="h-9 rounded-md border bg-background px-3 text-sm" />
-                  <Button type="button" variant="outline" onClick={() => toast.info("Upload avatar sẽ khả dụng khi backend sẵn sàng")}>Upload</Button>
-                </div>
+              <div className="flex items-center gap-2">
+                <input type="file" accept="image/*" onChange={(e) => setAvatarFile(e.target.files?.[0] || null)} className="h-9 rounded-md border bg-background px-3 text-sm" />
+                <Button type="button" variant="outline" onClick={async () => {
+                  try {
+                    if (!avatarFile) { toast.info("Chọn file ảnh trước"); return; }
+                    const fd = new FormData();
+                    fd.append("avatar", avatarFile);
+                    const up = await api.post("/users/avatar", fd, { headers: { "Content-Type": "multipart/form-data" } });
+                    const relative = up.data?.data?.avatar ?? up.data?.avatar;
+                    const backendBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "").replace(/\/api$/, "") || "http://localhost:4000";
+                    const full = relative?.startsWith("/uploads") ? `${backendBase}${relative}` : relative;
+                    useUserStore.getState().setUser({ id: useUserStore.getState().user?.id || "", username: useUserStore.getState().user?.username || "", role: useUserStore.getState().user?.role || "user", avatar: full });
+                    toast.success("Upload avatar thành công");
+                  } catch (e) {
+                    const resp = (e as { response?: { data?: { message?: string } } }).response?.data;
+                    toast.error(resp?.message || "Upload avatar thất bại");
+                  }
+                }}>Upload</Button>
+              </div>
                 {avatarPreview ? (
                   <div className="mt-2">
                     <img src={avatarPreview} alt="preview" className="w-20 h-20 rounded-md object-cover border" />
