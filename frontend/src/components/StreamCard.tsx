@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Stream } from '@/types';
+import Image from 'next/image';
 
 interface StreamCardProps {
   stream: Stream;
@@ -10,7 +11,9 @@ export default function StreamCard({ stream }: StreamCardProps) {
   return (
     <Card>
       <CardHeader>
-        <img src={stream.thumbnail} alt={stream.title} className="w-full h-32 object-cover" />
+        <div className="w-full h-32 relative">
+          <Image src={stream.thumbnail} alt={stream.title} fill sizes="100%" className="object-cover" />
+        </div>
       </CardHeader>
       <CardContent>
         <CardTitle>{stream.title}</CardTitle>

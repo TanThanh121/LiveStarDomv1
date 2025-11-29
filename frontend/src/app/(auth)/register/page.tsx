@@ -26,6 +26,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 const formSchema = z.object({
@@ -217,7 +218,7 @@ export default function Register() {
               </div>
                 {avatarPreview ? (
                   <div className="mt-2">
-                    <img src={avatarPreview} alt="preview" className="w-20 h-20 rounded-md object-cover border" />
+                    <Image src={avatarPreview} alt="preview" width={80} height={80} className="rounded-md object-cover border" />
                   </div>
                 ) : null}
                 <div className="text-xs text-muted-foreground">Bạn có thể cập nhật avatar sau tại trang Tài khoản.</div>

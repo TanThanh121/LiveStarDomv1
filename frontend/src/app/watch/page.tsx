@@ -50,6 +50,7 @@ export default function WatchPage() {
   const [dropped, setDropped] = useState(0);
   const [fps, setFps] = useState(0);
   const [shareMode, setShareMode] = useState<"link" | "embed">("link");
+  const [provider, setProvider] = useState<"video" | "youtube">("video");
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const retriesRef = useRef(0);
@@ -60,10 +61,45 @@ export default function WatchPage() {
   }, [url, room]);
   const { socket } = useSocket();
 
+  const parseYouTubeId = useCallback((u: string) => {
+    try {
+      const m = (u || "").trim();
+      const urlObj = new URL(m);
+      const host = urlObj.hostname.replace(/^www\./, "");
+      if (host.includes("youtube.com")) {
+        if (urlObj.pathname.startsWith("/watch")) {
+          const v = urlObj.searchParams.get("v");
+          return v || null;
+        }
+        const segs = urlObj.pathname.split("/").filter(Boolean);
+        if (segs[0] === "live" || segs[0] === "embed") return segs[1] || null;
+      } else if (host.includes("youtu.be")) {
+        const segs = urlObj.pathname.split("/").filter(Boolean);
+        return segs[0] || null;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const youtubeEmbedUrl = useMemo(() => {
+    const id = parseYouTubeId(url);
+    return id ? `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1` : "";
+  }, [url, parseYouTubeId]);
+
   const play = useCallback(async () => {
     try {
       setLoading(true);
       const src = url.trim();
+      const ytId = parseYouTubeId(src);
+      if (ytId) {
+        setProvider("youtube");
+        try { hlsRef.current?.destroy(); } catch {}
+        hlsRef.current = null;
+        return;
+      }
+      setProvider("video");
       if (!videoRef.current) return;
       hlsRef.current?.destroy();
       hlsRef.current = null;
@@ -111,7 +147,7 @@ export default function WatchPage() {
     } finally {
       setLoading(false);
     }
-  }, [url]);
+  }, [url, parseYouTubeId]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -258,6 +294,15 @@ export default function WatchPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = (target?.tagName || "").toLowerCase();
+      const typing = !!(
+        target?.isContentEditable ||
+        tag === "input" ||
+        tag === "textarea" ||
+        target?.getAttribute("role") === "textbox"
+      );
+      if (typing) return;
       if (!videoRef.current) return;
       if (e.key === " ") {
         e.preventDefault();
@@ -294,7 +339,7 @@ export default function WatchPage() {
                 <Input
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  placeholder="Dán URL .m3u8 hoặc mp4"
+                  placeholder="Dán URL .m3u8, mp4 hoặc YouTube"
                 />
                 <Button type="button" onClick={play}>
                   {loading ? "Đang tải..." : "Phát"}
@@ -304,13 +349,11 @@ export default function WatchPage() {
                 className="w-full bg-black rounded-md overflow-hidden"
                 style={{ aspectRatio: "16/9" }}
               >
-                <video
-                  ref={videoRef}
-                  controls
-                  playsInline
-                  className="w-full h-full"
-                  preload="auto"
-                />
+                {provider === "youtube" && youtubeEmbedUrl ? (
+                  <iframe src={youtubeEmbedUrl} title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="w-full h-full border-0" />
+                ) : (
+                  <video ref={videoRef} controls playsInline className="w-full h-full" preload="auto" />
+                )}
               </div>
               <div
                 className="flex flex-wrap items-center gap-2"
@@ -386,6 +429,7 @@ export default function WatchPage() {
                   variant="outline"
                   className="h-8"
                   onClick={() => setStatsOpen((s) => !s)}
+                  disabled={provider === "youtube"}
                   aria-label="Mở thống kê"
                 >
                   <BarChart3 className="size-4 mr-1" />

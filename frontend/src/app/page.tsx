@@ -21,6 +21,7 @@ type ApiStream = {
 export default function Home() {
   const [loading, setLoading] = useState(true);
   const [streams, setStreams] = useState<Stream[]>([]);
+  const [catChip, setCatChip] = useState<string>("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -69,7 +70,16 @@ export default function Home() {
     };
   }, []);
 
-  const recommended = useMemo(() => streams.slice(0, 6), [streams]);
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    streams.forEach((s) => set.add(s.category));
+    return ["all", ...Array.from(set)];
+  }, [streams]);
+  const filtered = useMemo(
+    () => (catChip === "all" ? streams : streams.filter((s) => s.category === catChip)),
+    [streams, catChip]
+  );
+  const recommended = useMemo(() => filtered.slice(0, 6), [filtered]);
   const gaming = useMemo(
     () => streams.filter((s) => s.category === "gaming").slice(0, 6),
     [streams]
@@ -80,16 +90,40 @@ export default function Home() {
   );
   const trending = useMemo(
     () =>
-      streams
+      filtered
         .slice()
         .sort((a, b) => b.viewers - a.viewers)
         .slice(0, 6),
-    [streams]
+    [filtered]
+  );
+  const latest = useMemo(() => streams.slice(0, 6), [streams]);
+  const upcoming = useMemo(
+    () =>
+      Array.from({ length: 6 }).map((_, i) => ({
+        id: `up-${i + 1}`,
+        title: `Sắp phát #${i + 1}`,
+        thumbnail: `https://placehold.co/640x360?text=Upcoming+${i + 1}`,
+        category: i % 2 === 0 ? "gaming" : "irl",
+        viewers: 0,
+      })),
+    []
   );
 
   return (
     <div className="p-4">
       <h1 className="text-xl font-semibold mb-4">Khám phá</h1>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {categories.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`h-8 px-3 rounded-md border ${catChip === c ? "bg-foreground text-background" : "bg-background"}`}
+            onClick={() => setCatChip(c)}
+          >
+            {c.toUpperCase()}
+          </button>
+        ))}
+      </div>
       {!loading && streams.length === 0 ? (
         <div className="rounded border border-dashed p-8 text-center">
           <p className="mb-2 text-sm text-muted-foreground">
@@ -186,6 +220,29 @@ export default function Home() {
                 <Skeleton key={i} className="h-48" />
               ))
             : trending.map((stream) => (
+              <Link
+                key={stream.id}
+                href={`/watch?${
+                  stream.playbackUrl
+                    ? `url=${encodeURIComponent(stream.playbackUrl)}&`
+                    : ""
+                }room=${encodeURIComponent(stream.id)}`}
+                className="block"
+              >
+                <StreamCard stream={stream} />
+              </Link>
+            ))}
+        </div>
+      </section>
+
+      <section className="mb-6">
+        <h2 className="text-lg font-semibold mb-2">Mới phát</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {loading
+            ? Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-48" />
+              ))
+            : latest.map((stream) => (
                 <Link
                   key={stream.id}
                   href={`/watch?${
@@ -198,6 +255,17 @@ export default function Home() {
                   <StreamCard stream={stream} />
                 </Link>
               ))}
+        </div>
+      </section>
+
+      <section className="mb-6">
+        <h2 className="text-lg font-semibold mb-2">Sắp phát</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {upcoming.map((stream) => (
+            <div key={stream.id} className="block">
+              <StreamCard stream={stream} />
+            </div>
+          ))}
         </div>
       </section>
     </div>

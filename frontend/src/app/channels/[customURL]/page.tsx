@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
-import Hls from "hls.js";
-import ChatBox from "@/components/ChatBox";
+import { useParams } from "next/navigation";
 
 type Channel = {
   _id: string;
@@ -25,84 +23,8 @@ type Channel = {
   owner?: { username: string; displayName?: string; avatar?: string };
 };
 
-function LivePlayer({ initialUrl, autoplay }: { initialUrl?: string; autoplay?: boolean }) {
-  const [url, setUrl] = useState<string>(
-    initialUrl || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
-  );
-  const [loading, setLoading] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
-
-  const play = useCallback(async () => {
-    try {
-      setLoading(true);
-      const src = url.trim();
-      if (!videoRef.current) return;
-      hlsRef.current?.destroy();
-      hlsRef.current = null;
-      if (Hls.isSupported() && src.endsWith(".m3u8")) {
-        const hls = new Hls({ maxBufferLength: 10 });
-        hlsRef.current = hls;
-        hls.loadSource(src);
-        hls.attachMedia(videoRef.current);
-      } else {
-        videoRef.current.src = src;
-      }
-      await videoRef.current.play().catch(() => {});
-    } finally {
-      setLoading(false);
-    }
-  }, [url]);
-
-  useEffect(() => {
-    if (initialUrl && autoplay) {
-      const t = setTimeout(() => { play(); }, 50);
-      return () => clearTimeout(t);
-    }
-  }, [initialUrl, autoplay, play]);
-
-  useEffect(() => {
-    return () => {
-      hlsRef.current?.destroy();
-    };
-  }, []);
-
-  return (
-    <Card className="mb-6">
-      <CardContent className="p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="Dán URL .m3u8 hoặc mp4"
-            className="h-9 rounded-md border bg-background px-3 text-sm w-full"
-          />
-          <button
-            type="button"
-            onClick={play}
-            className="h-9 px-3 rounded-md bg-foreground text-background text-sm hover:opacity-90"
-          >
-            {loading ? "Đang tải..." : "Phát"}
-          </button>
-        </div>
-        <div className="w-full bg-black rounded-md overflow-hidden" style={{ aspectRatio: "16/9" }}>
-          <video
-            ref={videoRef}
-            controls
-            playsInline
-            className="w-full h-full"
-            preload="auto"
-          />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function ChannelPublicPage() {
   const { customURL: slug } = useParams() as { customURL: string };
-  const searchParams = useSearchParams();
-  const playUrl = searchParams.get("play") || undefined;
   const [channel, setChannel] = useState<Channel | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -177,13 +99,9 @@ export default function ChannelPublicPage() {
           className="object-cover"
         />
       </div>
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 -mt-12">
-        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_320px] gap-4 mb-6">
-          <LivePlayer initialUrl={playUrl} autoplay={Boolean(playUrl)} />
-          <ChatBox streamId={channel._id || slug} />
-        </div>
+      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 mt-4">
         <div className="flex items-end gap-4">
-          <Avatar className="size-20 border-2 border-background">
+          <Avatar className="size-36 -mt-12 border-2 border-background shadow-sm ring-2 ring-background">
             {(() => {
               const a = channel.owner?.avatar;
               if (!a) return null;
@@ -210,23 +128,64 @@ export default function ChannelPublicPage() {
               @{channel.customURL} · {channel.followers} followers ·{" "}
               {channel.totalViews} views
             </div>
+            <div className="mt-3 flex gap-2">
+              <Link
+                href={`/watch?room=${encodeURIComponent(channel._id || slug)}`}
+                className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+              >
+                Xem live
+              </Link>
+              <Link
+                href="/dashboard/go-live"
+                className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+              >
+                Go Live
+              </Link>
+              <button type="button" className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Theo dõi</button>
+            </div>
           </div>
         </div>
-        <Card className="mt-6">
-          <CardContent className="p-6 space-y-3">
-            <div className="text-lg font-medium">Giới thiệu</div>
-            <div className="text-sm text-muted-foreground">
-              {channel.description || "Chưa có mô tả"}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {channel.tags?.map((t) => (
-                <Badge key={t} variant="secondary">
-                  #{t}
-                </Badge>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <div className="mt-6">
+          <div className="flex items-center gap-2 border-b px-1">
+            <button type="button" className="h-9 px-3 rounded-t-md border-b-2 border-b-foreground">Giới thiệu</button>
+            <button type="button" className="h-9 px-3 rounded-t-md text-muted-foreground hover:text-foreground">Video</button>
+            <button type="button" className="h-9 px-3 rounded-t-md text-muted-foreground hover:text-foreground">Clips</button>
+            <button type="button" className="h-9 px-3 rounded-t-md text-muted-foreground hover:text-foreground">Lịch phát</button>
+          </div>
+          <Card className="mt-2">
+            <CardContent className="p-6 space-y-3">
+              <div className="text-lg font-medium">Giới thiệu</div>
+              <div className="text-sm text-muted-foreground">
+                {channel.description || "Chưa có mô tả"}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {channel.tags?.map((t) => (
+                  <Badge key={t} variant="secondary">#{t}</Badge>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="mt-4">
+            <CardContent className="p-6 space-y-3">
+              <div className="text-lg font-medium">Lịch phát (UI-only)</div>
+              <div className="grid grid-cols-1 sm:grid-cols-7 gap-2 text-sm">
+                {["T2","T3","T4","T5","T6","T7","CN"].map((d, i) => (
+                  <div key={d} className="p-2 rounded border">
+                    <div className="font-medium mb-2">{d}</div>
+                    <div className="space-y-1">
+                      {Array.from({ length: 2 - (i % 2) }).map((_, k) => (
+                        <div key={k} className="px-2 py-1 rounded bg-muted flex items-center justify-between">
+                          <span>20:{k === 0 ? "00" : "30"}</span>
+                          <Badge variant="outline">LIVE soon</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
