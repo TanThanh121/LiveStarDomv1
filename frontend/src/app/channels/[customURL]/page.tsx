@@ -142,6 +142,18 @@ export default function ChannelPublicPage() {
                 Go Live
               </Link>
               <button type="button" className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Theo dõi</button>
+              <Link
+                href={`/channels/${encodeURIComponent(slug)}/followers`}
+                className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+              >
+                Followers
+              </Link>
+              <Link
+                href={`/channels/${encodeURIComponent(slug)}/following`}
+                className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+              >
+                Following
+              </Link>
             </div>
           </div>
         </div>

@@ -51,9 +51,17 @@ export default function WatchPage() {
   const [fps, setFps] = useState(0);
   const [shareMode, setShareMode] = useState<"link" | "embed">("link");
   const [provider, setProvider] = useState<"video" | "youtube">("video");
+  type HlsLevelInfo = { height?: number; bitrate?: number; name?: string };
+  const [levels, setLevels] = useState<Array<{ index: number; height?: number; bitrate?: number; name?: string }>>([]);
+  const [level, setLevel] = useState<number | "auto">("auto");
+  const [volume, setVolume] = useState(1);
+  const [mini, setMini] = useState(false);
+  const [hotkeysOpen, setHotkeysOpen] = useState(false);
+  const [playerTheme, setPlayerTheme] = useState<"dark" | "light">("dark");
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const retriesRef = useRef(0);
+  const playerRef = useRef<HTMLDivElement>(null);
   const shareLink = useMemo(() => {
     return `/watch?url=${encodeURIComponent(url)}&room=${encodeURIComponent(
       room
@@ -108,6 +116,20 @@ export default function WatchPage() {
         hlsRef.current = hls;
         hls.loadSource(src);
         hls.attachMedia(videoRef.current);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          try {
+            const lvls = (hls.levels || []).map((l, i) => {
+              const info = l as unknown as HlsLevelInfo;
+              return { index: i, height: info.height, bitrate: info.bitrate, name: info.name };
+            });
+            setLevels(lvls);
+            setLevel("auto");
+          } catch {}
+        });
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_evt: unknown, data: unknown) => {
+          const d = data as { level?: number };
+          if (typeof d?.level === "number") setLevel(d.level);
+        });
         hls.on(Hls.Events.ERROR, (_evt, data) => {
           if (data?.fatal) {
             try {
@@ -128,7 +150,7 @@ export default function WatchPage() {
                 }
               }
               setTimeout(() => {
-                retriesRef.current && play();
+                if (retriesRef.current) play();
               }, 1200);
             } else {
               if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
@@ -219,6 +241,8 @@ export default function WatchPage() {
 
   useEffect(() => {
     if (!statsOpen) return;
+    let prevFrames = 0;
+    let prevTs = performance.now();
     const rafLoop = () => {
       if (videoRef.current) {
         try {
@@ -239,6 +263,13 @@ export default function WatchPage() {
               const cur = v.currentTime;
               setBufferLen(Math.max(0, Number((end - cur).toFixed(2))));
             }
+            const now = performance.now();
+            const fpsNow = q.totalVideoFrames || 0;
+            const dt = Math.max(1, now - prevTs);
+            const df = Math.max(0, fpsNow - prevFrames);
+            setFps(Math.round((df * 1000) / dt));
+            prevFrames = fpsNow;
+            prevTs = now;
           } else if (
             typeof v.webkitDroppedFrameCount === "number" &&
             typeof v.webkitDecodedFrameCount === "number"
@@ -250,6 +281,13 @@ export default function WatchPage() {
               const cur = v.currentTime;
               setBufferLen(Math.max(0, Number((end - cur).toFixed(2))));
             }
+            const now = performance.now();
+            const fpsNow = v.webkitDecodedFrameCount || 0;
+            const dt = Math.max(1, now - prevTs);
+            const df = Math.max(0, fpsNow - prevFrames);
+            setFps(Math.round((df * 1000) / dt));
+            prevFrames = fpsNow;
+            prevTs = now;
           }
         } catch {}
       }
@@ -291,6 +329,36 @@ export default function WatchPage() {
       )?.off(Hls.Events.FRAG_LOADED, onFragLoaded);
     };
   }, [statsOpen]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (v) {
+      v.volume = volume;
+      if (volume <= 0) {
+        v.muted = true;
+        setIsMuted(true);
+      } else {
+        if (isMuted) v.muted = false;
+        setIsMuted(false);
+      }
+    }
+  }, [volume, isMuted]);
+
+  useEffect(() => {
+    if (theater) {
+      setMini(false);
+      return;
+    }
+    const onScroll = () => {
+      const r = playerRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const topCut = 0;
+      setMini(r.top < topCut);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [theater]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -346,8 +414,9 @@ export default function WatchPage() {
                 </Button>
               </div>
               <div
-                className="w-full bg-black rounded-md overflow-hidden"
-                style={{ aspectRatio: "16/9" }}
+                ref={playerRef}
+                className={`${mini ? "fixed bottom-3 right-3 w-[320px] h-[180px] z-40" : "w-full"} ${playerTheme === "dark" ? "bg-black" : "bg-gray-100"} rounded-md overflow-hidden`}
+                style={mini ? undefined : { aspectRatio: "16/9" }}
               >
                 {provider === "youtube" && youtubeEmbedUrl ? (
                   <iframe src={youtubeEmbedUrl} title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="w-full h-full border-0" />
@@ -435,6 +504,82 @@ export default function WatchPage() {
                   <BarChart3 className="size-4 mr-1" />
                   Stats
                 </Button>
+                {provider === "video" && levels.length ? (
+                  <select
+                    value={typeof level === "number" ? level : "auto"}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const h = hlsRef.current;
+                      if (!h) return;
+                      if (val === "auto") {
+                        h.currentLevel = -1 as unknown as number;
+                        setLevel("auto");
+                      } else {
+                        const idx = Number(val);
+                        h.currentLevel = idx as unknown as number;
+                        setLevel(idx);
+                      }
+                    }}
+                    className="h-8 rounded-md border px-2 text-sm"
+                    aria-label="Chọn chất lượng"
+                  >
+                    <option value="auto">Auto</option>
+                    {levels.map((l) => (
+                      <option key={l.index} value={l.index}>
+                        {l.name || `${l.height || ""}p`} {l.bitrate ? `(${Math.round((l.bitrate || 0) / 1000)} kbps)` : ""}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                {provider === "video" ? (
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs">Âm lượng</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={volume}
+                      onChange={(e) => setVolume(Number(e.target.value))}
+                      className="h-8"
+                      aria-label="Âm lượng"
+                    />
+                  </div>
+                ) : null}
+                {provider === "video" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-8"
+                    onClick={async () => {
+                      if (!videoRef.current) return;
+                      if (document.pictureInPictureElement) {
+                        await document.exitPictureInPicture?.();
+                      } else {
+                        const el = videoRef.current as HTMLVideoElement & { requestPictureInPicture?: () => Promise<unknown> };
+                        try { await el.requestPictureInPicture?.(); } catch {}
+                      }
+                    }}
+                  >
+                    PiP
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setHotkeysOpen((v) => !v)}
+                >
+                  Hotkeys
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setPlayerTheme((t) => (t === "dark" ? "light" : "dark"))}
+                >
+                  Theme: {playerTheme}
+                </Button>
               </div>
               <div
                 className="flex flex-wrap items-center gap-2 text-sm mt-2"
@@ -476,6 +621,14 @@ export default function WatchPage() {
                     Dropped: {dropped}
                   </div>
                   <div className="px-2 py-1 rounded border">FPS: {fps}</div>
+                </div>
+              ) : null}
+              {hotkeysOpen ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mt-2">
+                  <div className="px-2 py-1 rounded border">Space: Play/Pause</div>
+                  <div className="px-2 py-1 rounded border">M: Mute/Unmute</div>
+                  <div className="px-2 py-1 rounded border">F: Fullscreen</div>
+                  <div className="px-2 py-1 rounded border">P: PiP</div>
                 </div>
               ) : null}
               <div className="mt-2">

@@ -49,12 +49,21 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
   const [slowMode, setSlowMode] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [emoteOpen, setEmoteOpen] = useState(false);
-  const emotes = useMemo(() => ["😀","😁","😂","🤣","😊","😍","😘","😎","🤩","🥳","😇","😉","👍","👏","🙏","🔥","💯","❤️","💙","💜","💚","💛","🧡","✨"], []);
+  const groupedEmotes = useMemo(() => ({
+    Smileys: ["😀","😁","😂","🤣","😊","😍","😘","😎","🤩","🥳","😇","😉"],
+    Symbols: ["👍","👏","🙏","🔥","💯","✨"],
+    Hearts: ["❤️","💙","💜","💚","💛","🧡"],
+  }), []);
+  const [emoteQuery, setEmoteQuery] = useState("");
+  const [recentEmotes, setRecentEmotes] = useState<string[]>([]);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState<string[]>(["Có", "Không"]);
   const [pollActive, setPollActive] = useState(false);
   const [pollVotes, setPollVotes] = useState<Record<string, number>>({});
+  const [pollDuration, setPollDuration] = useState(30);
+  const [pollEndsAt, setPollEndsAt] = useState<number | null>(null);
+  const [pollRemaining, setPollRemaining] = useState(0);
   const mentionOptions = useMemo(() => {
     const atIdx = input.lastIndexOf("@");
     if (atIdx >= 0) {
@@ -66,6 +75,9 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
     return [] as string[];
   }, [input, users]);
   const mentionOpen = mentionOptions.length > 0;
+  const [compact, setCompact] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [attachment, setAttachment] = useState<{ name: string } | null>(null);
 
   useEffect(() => {
     socket.emit("join", streamId);
@@ -85,11 +97,13 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
       socket.emit("message", { streamId, text: input });
       const localMsg: Message = {
         id: String(Date.now()),
-        text: input,
+        text: input + (attachment ? ` [đính kèm: ${attachment.name}]` : ""),
         user: { username: me?.username || "Bạn", avatar: (me?.avatar as string) || "" },
       };
       setMessages((prev) => [...prev, localMsg]);
       setInput("");
+      setReplyTo(null);
+      setAttachment(null);
       stopTyping(streamId);
       if (slowMode) {
         setCooldown(5);
@@ -118,6 +132,18 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
     return () => clearInterval(t);
   }, [slowMode, cooldown]);
 
+  useEffect(() => {
+    if (!pollActive || !pollEndsAt) return;
+    const tick = () => {
+      const r = Math.max(0, Math.ceil((pollEndsAt - Date.now()) / 1000));
+      setPollRemaining(r);
+      if (r <= 0) setPollActive(false);
+    };
+    const id = setInterval(tick, 500);
+    tick();
+    return () => clearInterval(id);
+  }, [pollActive, pollEndsAt]);
+
   
 
   return (
@@ -137,6 +163,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
           <button type="button" className={`px-2 py-1 rounded ${tab === "chat" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setTab("chat")}>Chat</button>
           <button type="button" className={`px-2 py-1 rounded ${tab === "users" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setTab("users")}>Người xem</button>
           <button type="button" className={`ml-auto px-2 py-1 rounded border ${slowMode ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setSlowMode((s) => !s)} aria-label="Slow mode">Slow-mode {slowMode ? `(${cooldown}s)` : ""}</button>
+          <button type="button" className={`px-2 py-1 rounded border ${compact ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setCompact((v) => !v)}>Compact</button>
         </div>
         {pollOpen ? (
           <div className="mt-2 p-2 border rounded text-xs space-y-2">
@@ -155,7 +182,8 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
               ) : null}
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => { setPollActive(true); setPollVotes({}); setPollOpen(false); }}>Bắt đầu</button>
+              <input type="number" min={5} max={300} value={pollDuration} onChange={(e) => setPollDuration(Number(e.target.value))} className="h-8 w-20 rounded-md border bg-background px-2" />
+              <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => { setPollActive(true); setPollVotes({}); setPollEndsAt(Date.now() + pollDuration * 1000); setPollOpen(false); }}>Bắt đầu</button>
               <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => { setPollActive(false); setPollVotes({}); }}>Kết thúc</button>
             </div>
           </div>
@@ -168,6 +196,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
               <div className="mb-2 p-2 rounded border bg-muted">
                 <div className="text-xs font-medium">Poll</div>
                 <div className="text-sm">{pollQuestion || "Không có câu hỏi"}</div>
+                <div className="text-xs text-muted-foreground">Còn {pollRemaining}s</div>
                 <div className="mt-2 grid grid-cols-1 gap-2">
                   {pollOptions.map((opt) => (
                     <button key={opt} type="button" className="px-2 py-1 rounded border hover:bg-muted flex items-center gap-2" onClick={() => setPollVotes((v) => ({ ...v, [opt]: (v[opt] ?? 0) + 1 }))}>
@@ -192,7 +221,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             ) : null}
             {messages.map((msg) => (
               <div key={msg.id} className="group flex items-start gap-2">
-                <Avatar className="size-7">
+                <Avatar className={compact ? "size-6" : "size-7"}>
                   {msg.user.avatar ? <AvatarImage src={msg.user.avatar} alt={msg.user.username} /> : null}
                   <AvatarFallback>{msg.user.username?.slice(0,1)?.toUpperCase() || "U"}</AvatarFallback>
                 </Avatar>
@@ -206,12 +235,14 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
                     ) : null}
                     <span className="ml-auto">{new Date().toLocaleTimeString().slice(0,5)}</span>
                   </div>
-                  <div className={`text-sm leading-relaxed ${roleOf(msg.user.username) === "streamer" || roleOf(msg.user.username) === "mod" ? "bg-muted p-2 rounded" : ""}`}>{msg.text}</div>
+                  <div className={`text-sm ${compact ? "leading-snug" : "leading-relaxed"} ${roleOf(msg.user.username) === "streamer" || roleOf(msg.user.username) === "mod" ? "bg-muted p-2 rounded" : ""}`}>{msg.text}</div>
                   {(roleOf(msg.user.username) === "streamer" || roleOf(msg.user.username) === "mod") ? (
                     <div className="opacity-0 group-hover:opacity-100 transition text-xs mt-1 flex gap-2">
                       <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setPinned(msg)}>Ghim</button>
-                      <button type="button" className="px-2 py-1 rounded border hover:bg-muted">Timeout 5m</button>
-                      <button type="button" className="px-2 py-1 rounded border hover:bg-muted">Ban</button>
+                      <div className="relative">
+                        <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setPinned(msg)}>Reply</button>
+                      </div>
+                      <ModActions msgId={msg.id} />
                     </div>
                   ) : null}
                 </div>
@@ -283,6 +314,12 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
           rows={3}
           placeholder="Nhập tin nhắn (Enter để gửi, Shift+Enter xuống dòng)"
         />
+        {replyTo ? (
+          <div className="mt-1 text-xs flex items-center gap-2">
+            <span className="px-2 py-1 rounded bg-muted">Đang trả lời {replyTo.user.username}</span>
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setReplyTo(null)}>Huỷ</button>
+          </div>
+        ) : null}
         {mentionOpen ? (
           <div className="mt-1 border rounded bg-popover shadow-sm p-2 text-sm">
             {mentionOptions.map((n) => (
@@ -293,18 +330,69 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
         <div className="relative flex items-center gap-2 text-sm">
           <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setEmoteOpen((o) => !o)}>😀</button>
           {emoteOpen ? (
-            <div className="absolute bottom-full mb-2 left-0 w-56 p-2 border rounded bg-popover shadow-sm grid grid-cols-6 gap-1">
-              {emotes.map((e) => (
-                <button key={e} type="button" className="h-8 rounded hover:bg-muted" onClick={() => { setInput((t) => t + " " + e); setEmoteOpen(false); }}>{e}</button>
+            <div className="absolute bottom-full mb-2 left-0 w-64 p-2 border rounded bg-popover shadow-sm">
+              <input value={emoteQuery} onChange={(e) => setEmoteQuery(e.target.value)} placeholder="Tìm emote" className="h-8 rounded-md border bg-background px-2 w-full text-xs mb-2" />
+              {recentEmotes.length ? (
+                <div className="mb-2">
+                  <div className="text-xs text-muted-foreground mb-1">Gần đây</div>
+                  <div className="grid grid-cols-8 gap-1">
+                    {recentEmotes.map((e) => (
+                      <button key={e} type="button" className="h-8 rounded hover:bg-muted" onClick={() => { setInput((t) => t + " " + e); setEmoteOpen(false); }}>{e}</button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {Object.entries(groupedEmotes).map(([group, arr]) => (
+                <div key={group} className="mb-2">
+                  <div className="text-xs text-muted-foreground mb-1">{group}</div>
+                  <div className="grid grid-cols-8 gap-1">
+                    {arr.filter((e) => e.includes(emoteQuery)).map((e) => (
+                      <button key={e} type="button" className="h-8 rounded hover:bg-muted" onClick={() => { setInput((t) => t + " " + e); setRecentEmotes((prev) => [e, ...prev.filter((x) => x !== e)].slice(0, 10)); setEmoteOpen(false); }}>{e}</button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           ) : null}
+          <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setAttachment({ name: "image.png" })}>Đính kèm</button>
           <Button type="button" className="ml-auto" onClick={sendMessage} disabled={cooldown > 0}>{cooldown > 0 ? `Gửi (${cooldown}s)` : "Gửi"}</Button>
         </div>
         {typingUsers.length > 0 && (
           <p className="text-xs text-muted-foreground mt-1">{typingUsers.join(", ")} đang gõ...</p>
         )}
       </div>
+    </div>
+  );
+}
+
+function ModActions() {
+  const reasons = ["Spam", "Ngôn ngữ thô tục", "Quảng cáo", "Troll"];
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState(reasons[0]);
+  return (
+    <div className="relative">
+      <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setOpen((o) => !o)}>Mod</button>
+      {open ? (
+        <div className="absolute z-10 top-full mt-1 left-0 w-56 p-2 border rounded bg-popover shadow-sm text-xs space-y-2">
+          <div className="flex items-center gap-2">
+            <select value={reason} onChange={(e) => setReason(e.target.value)} className="h-8 rounded-md border bg-background px-2 flex-1">
+              {reasons.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted">Timeout 5m</button>
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted">Timeout 10m</button>
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted">Ban</button>
+          </div>
+          <div className="text-muted-foreground">Lý do: {reason}</div>
+          <div className="flex items-center gap-2">
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setOpen(false)}>Đóng</button>
+            <button type="button" className="px-2 py-1 rounded border hover:bg-muted">Xác nhận</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

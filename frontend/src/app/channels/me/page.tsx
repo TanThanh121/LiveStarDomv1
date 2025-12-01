@@ -178,6 +178,15 @@ export default function MyChannelPage() {
               followers · {channel.totalViews} views
             </div>
             <div className="mt-3 flex gap-2">
+              {(() => {
+                const slug = channel.customURL || channel._id || user?.username || "";
+                return (
+                  <>
+                    <Link href={`/channels/${encodeURIComponent(slug)}/followers`} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Followers</Link>
+                    <Link href={`/channels/${encodeURIComponent(slug)}/following`} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Following</Link>
+                  </>
+                );
+              })()}
               <Button
                 asChild
                 className="transition-transform hover:scale-[1.02] hover:shadow-sm"

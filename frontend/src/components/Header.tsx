@@ -6,9 +6,10 @@ import Link from "next/link";
 import { useAuthStore } from "@/stores/authStore";
 import { useUserStore } from "@/stores/userStore";
 import { useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Home, Video, User as UserIcon, LogOut, Moon, ChevronDown, Menu, LayoutDashboard, Shield, LifeBuoy, Star, Gift, BadgeCheck, Wallet, Settings, Sliders, Globe, ChevronRight, List } from "lucide-react";
+import { Home, Video, Search, Grid3X3, User as UserIcon, LogOut, Moon, ChevronDown, Menu, LayoutDashboard, Shield, LifeBuoy, Star, Gift, BadgeCheck, Wallet, Settings, Sliders, Globe, ChevronRight, List } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -23,8 +24,10 @@ export default function Header() {
   };
   const isAuthed = useMemo(() => Boolean(token), [token]);
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [q, setQ] = useState("");
 
   const handleLogout = () => {
     useAuthStore.getState().setToken(null);
@@ -50,6 +53,18 @@ export default function Header() {
             >
               <Video className="size-4 mr-1" /> Xem live
             </Link>
+            <Link
+              href="/categories"
+              className={buttonVariants({ variant: pathname?.startsWith("/categories") ? "default" : "ghost", size: "sm" })}
+            >
+              <Grid3X3 className="size-4 mr-1" /> Danh mục
+            </Link>
+            <Link
+              href="/search"
+              className={buttonVariants({ variant: pathname?.startsWith("/search") ? "default" : "ghost", size: "sm" })}
+            >
+              <Search className="size-4 mr-1" /> Tìm kiếm
+            </Link>
             {isAuthed ? (
               <Link
                 href="/dashboard/go-live"
@@ -68,6 +83,20 @@ export default function Header() {
           </nav>
         </div>
         <div className="flex items-center gap-2">
+          <div className="hidden md:block">
+            <div className="relative">
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") router.push(`/search?q=${encodeURIComponent(q)}`); }}
+                placeholder="Tìm kiếm..."
+                className="h-8 w-52"
+              />
+              <button type="button" className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-muted" onClick={() => router.push(`/search?q=${encodeURIComponent(q)}`)}>
+                <Search className="size-4" />
+              </button>
+            </div>
+          </div>
           {!isAuthed ? (
             <>
               <Link href="/login">
@@ -103,7 +132,10 @@ export default function Header() {
                   className="absolute right-0 mt-2 w-48 rounded-md border bg-popover shadow-md"
                   onMouseLeave={() => setOpen(false)}
                 >
-                  <div className="py-2">
+                <div className="py-2">
+                    <Link href="/search" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
+                      <Search className="size-4" /> Tìm kiếm
+                    </Link>
                     <Link href="/account" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                       <UserIcon className="size-4" /> Tài khoản
                     </Link>
