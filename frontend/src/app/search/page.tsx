@@ -27,7 +27,7 @@ function SearchContent() {
     (async () => {
       try {
         setLoading(true);
-        const qRaw = searchParams.get('q') || '';
+        const qRaw = q || searchParams.get('q') || '';
         const qNormalized = qRaw.replace(/^@+/, '').trim();
         const [sRes, cRes] = await Promise.all([
           api.get('/streams/live').catch(() => ({ data: { data: { streams: [] } } })),
@@ -111,13 +111,18 @@ function SearchContent() {
       }
     })();
     return () => { cancelled = true; };
-  }, [searchParams]);
+  }, [q, searchParams]);
 
   useEffect(() => {
     const v = searchParams.get('q') || '';
     setQ(v);
     if (v.trim().startsWith('@')) setTab('channels');
   }, [searchParams]);
+
+  useEffect(() => {
+    const v = q.trim();
+    if (v.startsWith('@')) setTab('channels');
+  }, [q]);
 
   const sFiltered = useMemo(() => {
     const termRaw = q.trim().toLowerCase();
