@@ -7,8 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Users } from 'lucide-react';
+import api from '@/lib/api';
 
-type FollowingItem = { id: string; name: string; avatar?: string; isLive: boolean; viewers: number };
+type FollowingItem = { id: string; name: string; slug?: string; avatar?: string; isLive: boolean; viewers: number; peak?: number };
 
 export default function ChannelFollowingPage() {
   const { customURL } = useParams() as { customURL: string };
@@ -17,18 +18,44 @@ export default function ChannelFollowingPage() {
   const [filter, setFilter] = useState<'all' | 'live' | 'offline'>('all');
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      const mock: FollowingItem[] = [
-        { id: 'fav-1', name: 'Kênh A', isLive: true, viewers: 124 },
-        { id: 'fav-2', name: 'Kênh B', isLive: false, viewers: 0 },
-        { id: 'fav-3', name: 'Kênh C', isLive: true, viewers: 203 },
-        { id: 'fav-4', name: 'Kênh D', isLive: false, viewers: 0 },
-        { id: 'fav-5', name: 'Kênh E', isLive: true, viewers: 56 },
-      ];
-      setItems(mock);
-      setLoading(false);
-    }, 400);
-    return () => clearTimeout(t);
+    const run = async () => {
+      setLoading(true);
+      try {
+        const meRes = await api.get('/follows/me', { params: { limit: 60 } });
+        const raw = (meRes.data?.data || meRes.data) as { following?: { _id?: string; id?: string; name?: string; customURL?: string; banner?: string } }[];
+        const liveRes = await api.get('/streams/live', { params: { limit: 100 } }).catch(() => ({ data: { data: { streams: [] } } } as unknown as { data: { data: { streams: [] } } }));
+        const liveStreams = (liveRes.data?.data?.streams || []) as { channel?: { _id?: string; id?: string } }[];
+        const liveSet = new Set<string>(liveStreams.map((s) => s?.channel?._id || s?.channel?.id).filter((v): v is string => !!v));
+        const list: FollowingItem[] = (raw || []).map((f) => {
+          const ch = f?.following || {};
+          const chId = ch?._id || ch?.id || '';
+          return {
+            id: chId,
+            name: ch?.name || ch?.customURL || 'Kênh',
+            slug: ch?.customURL,
+            avatar: ch?.banner,
+            isLive: chId ? liveSet.has(chId) : false,
+            viewers: 0,
+          };
+        });
+        try {
+          const results = await Promise.allSettled(list.map((i) => api.get(`/channels/${i.id}/viewers`)));
+          results.forEach((r, idx) => {
+            if (r.status === 'fulfilled') {
+              const d = (r.value.data?.data || r.value.data) as { current?: number; peak?: number };
+              list[idx].viewers = typeof d?.current === 'number' ? d.current : list[idx].viewers;
+              list[idx].peak = typeof d?.peak === 'number' ? d.peak : list[idx].peak;
+            }
+          });
+        } catch {}
+        setItems(list);
+      } catch {
+        setItems([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    run();
   }, [customURL]);
 
   const filtered = useMemo(() => items.filter((i) => filter==='all'?true:filter==='live'?i.isLive:!i.isLive), [items, filter]);
@@ -60,12 +87,12 @@ export default function ChannelFollowingPage() {
                   {ch.name}
                   {ch.isLive ? <Badge className="bg-red-600">LIVE</Badge> : <Badge variant="secondary">Offline</Badge>}
                 </div>
-                <div className="text-xs text-muted-foreground flex items-center gap-1"><Users className="size-3" />{ch.viewers}</div>
+                <div className="text-xs text-muted-foreground flex items-center gap-1"><Users className="size-3" />{ch.viewers} {typeof ch.peak === 'number' && ch.peak > 0 ? `(peak ${ch.peak})` : ''}</div>
               </div>
               {ch.isLive ? (
                 <Link href={`/watch?room=${encodeURIComponent(ch.id)}`} className="text-xs px-2 py-1 rounded border hover:bg-muted">Xem live</Link>
               ) : (
-                <Link href={`/channels/${encodeURIComponent(ch.id)}`} className="text-xs px-2 py-1 rounded border hover:bg-muted">Xem kênh</Link>
+                <Link href={`/channels/${encodeURIComponent(ch.slug || ch.id)}`} className="text-xs px-2 py-1 rounded border hover:bg-muted">Xem kênh</Link>
               )}
             </div>
           ))}
@@ -74,4 +101,3 @@ export default function ChannelFollowingPage() {
     </div>
   );
 }
-

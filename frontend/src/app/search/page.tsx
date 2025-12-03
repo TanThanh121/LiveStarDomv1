@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
@@ -12,9 +12,9 @@ import { Users } from 'lucide-react';
 import StreamCard from '@/components/StreamCard';
 import api from '@/lib/api';
 import { Stream } from '@/types';
-type ChannelItem = { _id: string; name?: string; customURL?: string; avatar?: string; banner?: string; isLive?: boolean; followers?: number; category?: string; _randomViewers?: number };
+type ChannelItem = { _id: string; name?: string; customURL?: string; avatar?: string; banner?: string; isLive?: boolean; followers?: number; category?: string; currentViewers?: number; peakViewers?: number };
 
-export default function SearchPage() {
+function SearchContent() {
   const [q, setQ] = useState('');
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<'streams' | 'channels'>('streams');
@@ -27,38 +27,113 @@ export default function SearchPage() {
     (async () => {
       try {
         setLoading(true);
-        interface StreamsResponse { data?: { data?: { streams?: Stream[] } } }
-        interface ChannelsResponse { data?: { data?: { channels?: ChannelItem[] } } }
-        const [sRes, cRes]: [StreamsResponse, ChannelsResponse] = await Promise.all([
-          api.get('/streams/live').catch(() => ({ } as StreamsResponse)),
-          api.get('/channels?limit=36').catch(() => ({ } as ChannelsResponse)),
+        const qRaw = searchParams.get('q') || '';
+        const qNormalized = qRaw.replace(/^@+/, '').trim();
+        const [sRes, cRes] = await Promise.all([
+          api.get('/streams/live').catch(() => ({ data: { data: { streams: [] } } })),
+          api.get('/channels', { params: { limit: 36, q: qNormalized || undefined } }).catch(() => ({ data: { data: [] } })),
         ]);
-        const sList: Stream[] = sRes.data?.data?.streams ?? [];
-        const cListRaw: ChannelItem[] = cRes.data?.data?.channels ?? [];
-        const cList: ChannelItem[] = cListRaw.map((c) => ({ ...c, _randomViewers: Math.floor(10 + Math.random() * 300) }));
+        const liveRaw = (sRes.data?.data?.streams || []) as { _id?: string; id?: string; title?: string; thumbnail?: string; category?: string; viewers?: number; playbackUrl?: string; channel?: { _id?: string; id?: string; name?: string; customURL?: string } }[];
+        const sList: Stream[] = liveRaw.filter((s) => s?._id || s?.id).map((s) => ({
+          id: String(s?._id || s?.id),
+          title: s?.title || 'Untitled',
+          thumbnail: s?.thumbnail || `https://placehold.co/640x360/png?text=${encodeURIComponent(s?.title || 'Live')}`,
+          category: s?.category || 'other',
+          viewers: typeof s?.viewers === 'number' ? s.viewers : 0,
+          playbackUrl: s?.playbackUrl,
+          channel: s?.channel ? { name: s.channel.name, customURL: s.channel.customURL } : undefined,
+        }));
+        const cListRaw = (cRes.data?.data || []) as { _id?: string; id?: string; name?: string; customURL?: string; avatar?: string; banner?: string; followers?: number; category?: string }[];
+        const liveByChannel = new Map<string, { id: string; playbackUrl?: string; viewers: number }>();
+        for (const s of liveRaw) {
+          const chId = s?.channel?._id || s?.channel?.id;
+          if (chId) liveByChannel.set(chId, { id: String(s?._id || s?.id || ''), playbackUrl: s?.playbackUrl, viewers: s?.viewers || 0 });
+        }
+        let cList: ChannelItem[] = cListRaw.map((c) => {
+          const id = c?._id || c?.id;
+          const live = id ? liveByChannel.get(id) : undefined;
+          return {
+            _id: id,
+            name: c?.name,
+            customURL: c?.customURL,
+            avatar: c?.avatar,
+            banner: c?.banner,
+            isLive: !!live,
+            followers: c?.followers,
+            category: c?.category,
+            currentViewers: live ? live.viewers : 0,
+            peakViewers: 0,
+          } as ChannelItem;
+        });
+        if (qNormalized) {
+          try {
+            const slugRes = await api.get(`/channels/@${qNormalized}`);
+            const ch = slugRes.data?.data || slugRes.data;
+            if (ch?._id && !cList.some((x) => x._id === ch._id)) {
+              const live = liveByChannel.get(ch._id);
+              cList.unshift({
+                _id: ch._id,
+                name: ch.name,
+                customURL: ch.customURL,
+                avatar: ch.avatar,
+                banner: ch.banner,
+                isLive: !!live,
+                followers: ch.followers,
+                category: ch.category,
+                currentViewers: live ? live.viewers : 0,
+                peakViewers: 0,
+              });
+            }
+          } catch {}
+        }
+        try {
+          const viewerResults = await Promise.allSettled(
+            cList.map((c) => api.get(`/channels/${c._id}/viewers`))
+          );
+          const byId = new Map<string, { current?: number; peak?: number }>();
+          viewerResults.forEach((r, idx) => {
+            if (r.status === 'fulfilled') {
+              const data = (r.value.data?.data || r.value.data) as { current?: number; peak?: number };
+              byId.set(cList[idx]._id, { current: data?.current, peak: data?.peak });
+            }
+          });
+          cList = cList.map((c) => {
+            const v = byId.get(c._id);
+            return { ...c, currentViewers: typeof v?.current === 'number' ? v.current : c.currentViewers, peakViewers: typeof v?.peak === 'number' ? v.peak : c.peakViewers };
+          });
+        } catch {}
         if (!cancelled) {
-          setStreams(sList.length ? sList : Array.from({ length: 9 }).map((_, i) => ({ id: `live-${i+1}`, title: `Live #${i+1}`, thumbnail: `https://placehold.co/640x360?text=Live+${i+1}`, category: i%2? 'irl':'gaming', viewers: Math.floor(50+Math.random()*500) })));
-          setChannels(cList.length ? cList : Array.from({ length: 9 }).map((_, i) => ({ _id: `ch-${i+1}`, name: `Kênh #${i+1}`, customURL: `kenh_${i+1}`, isLive: Math.random()>0.5, followers: Math.floor(100+Math.random()*2000), category: i%2? 'irl':'gaming', _randomViewers: Math.floor(10+Math.random()*300) })));
+          setStreams(sList);
+          setChannels(cList);
         }
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     const v = searchParams.get('q') || '';
     setQ(v);
+    if (v.trim().startsWith('@')) setTab('channels');
   }, [searchParams]);
 
   const sFiltered = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const termRaw = q.trim().toLowerCase();
+    const term = termRaw.startsWith('@') ? termRaw.replace(/^@+/, '') : termRaw;
     if (!term) return streams;
-    return streams.filter((s) => s.title.toLowerCase().includes(term) || s.category.toLowerCase().includes(term));
+    return streams.filter((s) => {
+      const title = s.title.toLowerCase();
+      const cat = s.category.toLowerCase();
+      const chName = (s.channel?.name || '').toLowerCase();
+      const chSlug = (s.channel?.customURL || '').toLowerCase();
+      return title.includes(term) || cat.includes(term) || chName.includes(term) || chSlug.includes(term);
+    });
   }, [q, streams]);
   const cFiltered = useMemo(() => {
-    const term = q.trim().toLowerCase();
+    const termRaw = q.trim().toLowerCase();
+    const term = termRaw.startsWith('@') ? termRaw.replace(/^@+/, '') : termRaw;
     if (!term) return channels;
     return channels.filter((c) => (c.name || '').toLowerCase().includes(term) || (c.customURL || '').toLowerCase().includes(term) || (c.category || '').toLowerCase().includes(term));
   }, [q, channels]);
@@ -105,7 +180,7 @@ export default function SearchPage() {
                       {ch.name || ch.customURL}
                       {ch.isLive ? <Badge className="bg-red-600">LIVE</Badge> : <Badge variant="secondary">Offline</Badge>}
                     </div>
-                    <div className="text-xs text-muted-foreground flex items-center gap-1"><Users className="size-3" />{ch._randomViewers ?? 0}</div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-1"><Users className="size-3" />{ch.currentViewers ?? 0} {typeof ch.peakViewers === 'number' && ch.peakViewers > 0 ? `(peak ${ch.peakViewers})` : ''}</div>
                   </div>
                   <Link href={ch.isLive ? `/watch?room=${encodeURIComponent(ch._id)}` : `/channels/${encodeURIComponent(ch.customURL || ch._id)}`} className="text-xs px-2 py-1 rounded border hover:bg-muted">Xem</Link>
                 </CardContent>
@@ -115,5 +190,13 @@ export default function SearchPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SearchPage() {
+  return (
+    <Suspense fallback={<div className="p-4"><Skeleton className="h-48" /></div>}>
+      <SearchContent />
+    </Suspense>
   );
 }

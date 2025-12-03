@@ -12,7 +12,7 @@ export default function StreamCard({ stream }: StreamCardProps) {
     <Card>
       <CardHeader>
         <div className="w-full h-32 relative">
-          <Image src={stream.thumbnail} alt={stream.title} fill sizes="100%" className="object-cover" />
+          <Image src={stream.thumbnail} alt={stream.title} fill sizes="100%" className="object-cover" unoptimized />
         </div>
       </CardHeader>
       <CardContent>

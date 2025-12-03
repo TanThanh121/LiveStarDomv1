@@ -14,11 +14,11 @@ import {
 } from "@/components/ui/form";
 import api from "@/lib/api";
 import { toast } from "sonner";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 const formSchema = z.object({
   title: z.string().min(1),
-  category: z.string().default("gaming"),
+  category: z.string().min(1),
   description: z.string().optional(),
   tags: z.string().optional(),
 });
@@ -34,14 +34,7 @@ export default function GoLive() {
   const [channelError, setChannelError] = useState<string | null>(null);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [currentStreamId, setCurrentStreamId] = useState<string | null>(null);
-  const backendBase = useMemo(
-    () =>
-      (process.env.NEXT_PUBLIC_API_URL || "")
-        .replace(/\/$/, "")
-        .replace(/\/api$/, "") || "http://localhost:4000",
-    []
-  );
-  const [userId, setUserId] = useState<string | null>(null);
+  
 
   useEffect(() => {
     (async () => {
@@ -50,7 +43,7 @@ export default function GoLive() {
         const u = me.data?.data?.user ?? me.data?.user;
         setIsStreamer(Boolean(u?.isStreamer));
         setStreamKey(u?.streamKey || null);
-        setUserId(u?._id || u?.id || null);
+        
       } catch {}
       try {
         const ch = await api.get("/channels/me");
@@ -61,21 +54,6 @@ export default function GoLive() {
         const resp = (e as { response?: { data?: { message?: string } } })
           .response?.data;
         setChannelError(resp?.message || "Bạn chưa có kênh");
-        try {
-          const list = await api.get("/channels?limit=50");
-          const arr = (list.data?.data || list.data || []) as Array<{
-            _id?: string;
-            id?: string;
-            owner?: string;
-          }>;
-          const mine = userId
-            ? arr.find((c) => String(c.owner) === String(userId))
-            : undefined;
-          if (mine) {
-            setChannelId(mine._id || mine.id || null);
-            setChannelError(null);
-          }
-        } catch {}
       }
     })();
   }, []);
@@ -148,6 +126,52 @@ export default function GoLive() {
       const resp = (err as { response?: { data?: { message?: string } } })
         .response?.data;
       toast.error(resp?.message || "Lỗi khởi tạo stream");
+    }
+  };
+
+  const updateMetadata = async () => {
+    try {
+      if (!currentStreamId) {
+        toast.error("Chưa có stream đang chạy");
+        return;
+      }
+      const v = form.getValues();
+      const payload = {
+        title: v.title,
+        description: v.description || "",
+        category: v.category,
+        tags: v.tags
+          ? v.tags
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean)
+          : [],
+      };
+      const res = await api.put(`/streams/${currentStreamId}`, payload);
+      const s = res.data?.data ?? res.data;
+      setPlaybackUrl(s?.playbackUrl || playbackUrl);
+      toast.success("Đã cập nhật metadata stream");
+    } catch (err) {
+      const resp = (err as { response?: { data?: { message?: string } } })
+        .response?.data;
+      toast.error(resp?.message || "Cập nhật thất bại");
+    }
+  };
+
+  const endCurrentStream = async () => {
+    try {
+      if (!currentStreamId) {
+        toast.error("Chưa có stream đang chạy");
+        return;
+      }
+      const res = await api.put(`/streams/${currentStreamId}/end`);
+      const s = res.data?.data ?? res.data;
+      setPlaybackUrl(s?.playbackUrl || null);
+      toast.success("Đã kết thúc stream");
+    } catch (err) {
+      const resp = (err as { response?: { data?: { message?: string } } })
+        .response?.data;
+      toast.error(resp?.message || "Kết thúc thất bại");
     }
   };
 
@@ -263,7 +287,7 @@ export default function GoLive() {
             </a>
           </div>
           <div className="text-xs text-muted-foreground">
-            Phát bằng trang Watch:{" "}
+            Phát bằng trang Watch: {" "}
             <a
               className="text-primary"
               href={`/watch?${
@@ -272,6 +296,10 @@ export default function GoLive() {
             >
               mở player
             </a>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={updateMetadata}>Cập nhật metadata</Button>
+            <Button variant="destructive" onClick={endCurrentStream}>End stream</Button>
           </div>
         </div>
       ) : null}
@@ -287,7 +315,7 @@ function QuickCreateChannel({
   const schema = z.object({
     name: z.string().min(1),
     customURL: z.string().optional(),
-    category: z.string().default("gaming"),
+    category: z.string().min(1),
     tags: z.string().optional(),
   });
   const form = useForm<z.infer<typeof schema>>({

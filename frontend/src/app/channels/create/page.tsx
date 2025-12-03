@@ -29,6 +29,8 @@ import { toast } from "sonner";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
+const CATEGORIES = ["gaming", "irl", "music", "creative", "esports", "other"] as const;
+
 const schema = z.object({
   name: z
     .string()
@@ -51,10 +53,7 @@ const schema = z.object({
     )
     .optional()
     .or(z.literal("")),
-  category: z.enum(["gaming", "irl", "music", "creative", "esports", "other"], {
-    required_error: "Chọn danh mục",
-    invalid_type_error: "Danh mục không hợp lệ",
-  }),
+  category: z.enum(CATEGORIES),
   tags: z.string().optional().or(z.literal("")),
   customURL: z
     .string()

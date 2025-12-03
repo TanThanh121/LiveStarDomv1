@@ -27,7 +27,8 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
   const [hearts, setHearts] = useState<number[]>([]);
   const [tab, setTab] = useState<"chat" | "users">("chat");
   const me = useUserStore((s) => s.user);
-  const users = useMemo(() => ([
+  type UserItem = { id: string; username: string; role: "streamer" | "mod" | "vip" | "viewer"; avatar?: string };
+  const users = useMemo<UserItem[]>(() => ([
     { id: "1", username: "Streamer", role: "streamer" },
     { id: "2", username: "Moderator", role: "mod" },
     { id: "3", username: "VIPUser", role: "vip" },
@@ -365,12 +366,12 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
   );
 }
 
-function ModActions() {
+function ModActions({ msgId }: { msgId?: string }) {
   const reasons = ["Spam", "Ngôn ngữ thô tục", "Quảng cáo", "Troll"];
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(reasons[0]);
   return (
-    <div className="relative">
+    <div className="relative" data-msg-id={msgId || ''}>
       <button type="button" className="px-2 py-1 rounded border hover:bg-muted" onClick={() => setOpen((o) => !o)}>Mod</button>
       {open ? (
         <div className="absolute z-10 top-full mt-1 left-0 w-56 p-2 border rounded bg-popover shadow-sm text-xs space-y-2">

@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import api from '@/lib/api';
 
 type Follower = { id: string; username: string; avatar?: string; role: 'streamer' | 'mod' | 'vip' | 'viewer' };
 
@@ -17,17 +18,33 @@ export default function ChannelFollowersPage() {
   const [role, setRole] = useState<'all' | 'streamer' | 'mod' | 'vip' | 'viewer'>('all');
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      const mock: Follower[] = Array.from({ length: 24 }).map((_, i) => ({
-        id: `f-${i+1}`,
-        username: `user_${i+1}`,
-        role: i % 11 === 0 ? 'streamer' : i % 7 === 0 ? 'mod' : i % 5 === 0 ? 'vip' : 'viewer',
-        avatar: `https://i.pravatar.cc/60?img=${(i%70)+1}`,
-      }));
-      setItems(mock);
-      setLoading(false);
-    }, 400);
-    return () => clearTimeout(t);
+    const run = async () => {
+      setLoading(true);
+      try {
+        const chRes = await api.get(`/channels/@${customURL}`);
+        const ch = (chRes.data?.data || chRes.data) as { _id?: string; id?: string };
+        const id = ch?._id || ch?.id;
+        if (!id) throw new Error('Không tìm thấy kênh');
+        const folRes = await api.get(`/follows/${id}/followers`, { params: { limit: 36 } });
+        const raw = (folRes.data?.data || folRes.data) as { follower?: { _id?: string; username?: string; avatar?: string; role?: string; isVerified?: boolean } }[];
+        const list: Follower[] = (raw || []).map((f) => {
+          const u = f?.follower || {};
+          const roleFlag = u?.role === 'moderator' ? 'mod' : u?.isVerified ? 'vip' : 'viewer';
+          return {
+            id: u?._id || '',
+            username: u?.username || 'unknown',
+            avatar: u?.avatar,
+            role: roleFlag,
+          };
+        });
+        setItems(list);
+      } catch {
+        setItems([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    run();
   }, [customURL]);
 
   const filtered = useMemo(() => {
@@ -77,4 +94,3 @@ export default function ChannelFollowersPage() {
     </div>
   );
 }
-

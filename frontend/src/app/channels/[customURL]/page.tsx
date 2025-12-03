@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useAuthStore } from "@/stores/authStore";
 
 type Channel = {
   _id: string;
@@ -28,16 +29,19 @@ export default function ChannelPublicPage() {
   const [channel, setChannel] = useState<Channel | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isFollowing, setIsFollowing] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [curViewers, setCurViewers] = useState<number>(0);
+  const [peakViewers, setPeakViewers] = useState<number>(0);
 
   useEffect(() => {
     const run = async () => {
       try {
         const res = await api.get(`/channels/@${slug}`);
         setChannel(res.data?.data || res.data);
-      } catch (e) {
+      } catch {
         setError(
-          (e as { response?: { data?: { message?: string } } }).response?.data
-            ?.message || "Không tìm thấy kênh"
+          "Không tìm thấy kênh"
         );
       } finally {
         setLoading(false);
@@ -45,6 +49,61 @@ export default function ChannelPublicPage() {
     };
     run();
   }, [slug]);
+
+  useEffect(() => {
+    const fetchViewers = async () => {
+      try {
+        const id = channel?._id;
+        if (!id) return;
+        const res = await api.get(`/channels/${id}/viewers`);
+        const d = res.data?.data || res.data;
+        if (typeof d?.current === 'number') setCurViewers(d.current);
+        if (typeof d?.peak === 'number') setPeakViewers(d.peak);
+      } catch {}
+    };
+    fetchViewers();
+  }, [channel]);
+
+  useEffect(() => {
+    const check = async () => {
+      try {
+        const token = useAuthStore.getState().token;
+        if (!token) return;
+        const id = channel?._id;
+        if (!id) return;
+        const res = await api.get(`/follows/${id}/check`);
+        const data = res.data?.data || res.data;
+        setIsFollowing(!!data?.isFollowing);
+      } catch {
+        setIsFollowing(null);
+      }
+    };
+    check();
+  }, [channel]);
+
+  const toggleFollow = async () => {
+    if (!channel || saving) return;
+    const token = useAuthStore.getState().token;
+    if (!token) {
+      window.location.href = "/login";
+      return;
+    }
+    setSaving(true);
+    try {
+      if (isFollowing) {
+        await api.delete(`/follows/${channel._id}`);
+        setIsFollowing(false);
+        setChannel((prev) => (prev ? { ...prev, followers: Math.max((prev.followers||0) - 1, 0) } : prev));
+      } else {
+        await api.post(`/follows/${channel._id}`, { notifications: true });
+        setIsFollowing(true);
+        setChannel((prev) => (prev ? { ...prev, followers: (prev.followers||0) + 1 } : prev));
+      }
+    } catch {
+      } finally {
+        setSaving(false);
+      }
+  };
 
   if (loading) {
     return (
@@ -125,8 +184,7 @@ export default function ChannelPublicPage() {
               ) : null}
             </div>
             <div className="text-sm text-muted-foreground">
-              @{channel.customURL} · {channel.followers} followers ·{" "}
-              {channel.totalViews} views
+              @{channel.customURL} · {channel.followers} followers · {channel.totalViews} views · {curViewers} viewers (peak {peakViewers})
             </div>
             <div className="mt-3 flex gap-2">
               <Link
@@ -141,7 +199,9 @@ export default function ChannelPublicPage() {
               >
                 Go Live
               </Link>
-              <button type="button" className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Theo dõi</button>
+              <button type="button" onClick={toggleFollow} disabled={saving} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">
+                {isFollowing ? "Bỏ theo dõi" : "Theo dõi"}
+              </button>
               <Link
                 href={`/channels/${encodeURIComponent(slug)}/followers`}
                 className="text-xs px-3 py-1 rounded-md border hover:bg-muted"

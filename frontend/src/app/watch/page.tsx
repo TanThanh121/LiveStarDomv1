@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { useSocket } from "@/hooks/useSocket";
 
-export default function WatchPage() {
+function WatchContent() {
   const search = useSearchParams();
   const normalizeHlsUrl = (u: string) => {
     const s = (u || "").trim();
@@ -41,9 +41,8 @@ export default function WatchPage() {
   const [title, setTitle] = useState("Demo stream");
   const [tags, setTags] = useState<string[]>(["Gaming", "Vietnamese"]);
   const [category, setCategory] = useState("Just Chatting");
-  const [language, setLanguage] = useState("vi");
+  const [language] = useState("vi");
   const [liveStart, setLiveStart] = useState<number>(0);
-  const [hydrated, setHydrated] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [bitrate, setBitrate] = useState(0);
   const [bufferLen, setBufferLen] = useState(0);
@@ -182,7 +181,6 @@ export default function WatchPage() {
   }, [play]);
 
   useEffect(() => {
-    setHydrated(true);
     setFollowers(Math.floor(100 + Math.random() * 200));
     setLikes(Math.floor(10 + Math.random() * 50));
     setLiveStart(Date.now());
@@ -225,13 +223,28 @@ export default function WatchPage() {
       try {
         if (!room) return;
         const isObjectId = /^[0-9a-fA-F]{24}$/.test(room);
-        if (!isObjectId) return;
-        const res = await api.get(`/streams/${room}`);
-        const s = res.data?.data || res.data;
-        if (s?.playbackUrl && !cancelled) setUrl(s.playbackUrl);
-        if (s?.title && !cancelled) setTitle(s.title);
-        if (Array.isArray(s?.tags) && !cancelled) setTags(s.tags);
-        if (s?.category && !cancelled) setCategory(s.category);
+        if (isObjectId) {
+          const res = await api.get(`/streams/${room}`);
+          const s = res.data?.data || res.data;
+          if (s?.playbackUrl && !cancelled) setUrl(s.playbackUrl);
+          if (s?.title && !cancelled) setTitle(s.title);
+          if (Array.isArray(s?.tags) && !cancelled) setTags(s.tags);
+          if (s?.category && !cancelled) setCategory(s.category);
+        } else {
+          try {
+            const chRes = await api.get(`/channels/@${room}`);
+            const ch = chRes.data?.data || chRes.data;
+            const chId = ch?._id || ch?.id;
+            if (chId) {
+              const stRes = await api.get(`/streams/channel/${chId}`);
+              const s = stRes.data?.data || stRes.data;
+              if (s?.playbackUrl && !cancelled) setUrl(s.playbackUrl);
+              if (s?.title && !cancelled) setTitle(s.title);
+              if (Array.isArray(s?.tags) && !cancelled) setTags(s.tags || []);
+              if (s?.category && !cancelled) setCategory(s.category);
+            }
+          } catch {}
+        }
       } catch {}
     })();
     return () => {
@@ -759,5 +772,13 @@ export default function WatchPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function WatchPage() {
+  return (
+    <Suspense fallback={<div className="p-4"><div className="h-48" /></div>}>
+      <WatchContent />
+    </Suspense>
   );
 }

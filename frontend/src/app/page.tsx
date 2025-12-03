@@ -31,8 +31,10 @@ export default function Home() {
         const list = (res.data?.data?.streams ||
           res.data?.streams ||
           []) as ApiStream[];
-        const mapped: Stream[] = list.map((s) => ({
-          id: s._id || s.id,
+        const mapped: Stream[] = list
+          .filter((s) => s._id || s.id)
+          .map((s) => ({
+          id: String(s._id || s.id),
           title: s.title,
           thumbnail: s.thumbnail,
           category: s.category,
@@ -50,7 +52,7 @@ export default function Home() {
             const demo: Stream[] = Array.from({ length: 9 }).map((_, i) => ({
               id: `demo-${i + 1}`,
               title: `Live Demo #${i + 1}`,
-              thumbnail: `https://placehold.co/640x360?text=Live+${i + 1}`,
+              thumbnail: `https://placehold.co/640x360/png?text=Live+${i + 1}`,
               category: i % 3 === 0 ? "gaming" : i % 3 === 1 ? "irl" : "music",
               viewers: Math.floor(50 + Math.random() * 500),
               playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
@@ -97,17 +99,17 @@ export default function Home() {
     [filtered]
   );
   const latest = useMemo(() => streams.slice(0, 6), [streams]);
-  const upcoming = useMemo(
-    () =>
-      Array.from({ length: 6 }).map((_, i) => ({
-        id: `up-${i + 1}`,
-        title: `Sắp phát #${i + 1}`,
-        thumbnail: `https://placehold.co/640x360?text=Upcoming+${i + 1}`,
-        category: i % 2 === 0 ? "gaming" : "irl",
-        viewers: 0,
-      })),
-    []
-  );
+        const upcoming = useMemo(
+          () =>
+            Array.from({ length: 6 }).map((_, i) => ({
+              id: `up-${i + 1}`,
+              title: `Sắp phát #${i + 1}`,
+              thumbnail: `https://placehold.co/640x360/png?text=Upcoming+${i + 1}`,
+              category: i % 2 === 0 ? "gaming" : "irl",
+              viewers: 0,
+            })),
+          []
+        );
 
   return (
     <div className="p-4">
