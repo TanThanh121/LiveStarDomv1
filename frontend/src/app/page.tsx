@@ -1,76 +1,108 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import StreamCard from "@/components/StreamCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { Stream } from "@/types";
-import api from "@/lib/api";
 
-type ApiStream = {
-  _id?: string;
-  id?: string;
-  title: string;
-  thumbnail: string;
-  category: string;
-  viewers?: number;
-  playbackUrl?: string;
-  channel?: { name?: string; customURL?: string };
-};
+const UPCOMING_IMAGES = [
+  "https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+  "https://images.unsplash.com/photo-1469474968028-56623f02e42e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+  "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+  "https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+  "https://images.unsplash.com/photo-1511379938547-c1f6941983b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+  "https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+];
 
 export default function Home() {
-  const [loading, setLoading] = useState(true);
-  const [streams, setStreams] = useState<Stream[]>([]);
+  const [loading] = useState(false);
+  const demo: Stream[] = [
+      {
+        id: "live-1",
+        title: "Liên Quân Leo Rank",
+        thumbnail: "https://lienquan.garena.vn/wp-content/uploads/2024/07/SeaTalk_IMG_20240709_155503.jpeg",
+        category: "gaming",
+        viewers: 820,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "GamerVN", customURL: "gamervn" },
+      },
+      {
+        id: "live-2",
+        title: "Just Chatting Đêm Khuya",
+        thumbnail: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "irl",
+        viewers: 540,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "ChillTalk", customURL: "chilltalk" },
+      },
+      {
+        id: "live-3",
+        title: "Nhạc Lofi Tập Trung",
+        thumbnail: "https://images.unsplash.com/photo-1630713815150-2c847025c1d9?w=700&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "music",
+        viewers: 420,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "LofiVN", customURL: "lofivn" },
+      },
+      {
+        id: "live-4",
+        title: "Valorant Rank Up",
+        thumbnail: "https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "gaming",
+        viewers: 690,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "AgentVN", customURL: "agentvn" },
+      },
+      {
+        id: "live-5",
+        title: "Tám chuyện công nghệ",
+        thumbnail: "https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "irl",
+        viewers: 310,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "TechTalk", customURL: "techtalk" },
+      },
+      {
+        id: "live-6",
+        title: "Cover Acoustic",
+        thumbnail: "https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "music",
+        viewers: 275,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "AcousticVN", customURL: "acousticvn" },
+      },
+      {
+        id: "live-7",
+        title: "Minecraft Sinh Tồn",
+        thumbnail: "https://images.unsplash.com/photo-1723427330315-708b43b88498?w=700&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "gaming",
+        viewers: 510,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "BuilderVN", customURL: "buildervn" },
+      },
+      {
+        id: "live-8",
+        title: "Tâm sự nghề streamer",
+        thumbnail: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "irl",
+        viewers: 360,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "StreamLife", customURL: "streamlife" },
+      },
+      {
+        id: "live-9",
+        title: "Piano Chill",
+        thumbnail: "https://images.unsplash.com/photo-1511379938547-c1f6941983b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
+        category: "music",
+        viewers: 230,
+        playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+        channel: { name: "PianoVN", customURL: "pianovn" },
+      },
+    ];
+  const [streams] = useState<Stream[]>(demo);
   const [catChip, setCatChip] = useState<string>("all");
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await api.get("/streams/live");
-        const list = (res.data?.data?.streams ||
-          res.data?.streams ||
-          []) as ApiStream[];
-        const mapped: Stream[] = list
-          .filter((s) => s._id || s.id)
-          .map((s) => ({
-          id: String(s._id || s.id),
-          title: s.title,
-          thumbnail: s.thumbnail,
-          category: s.category,
-          viewers: typeof s.viewers === "number" ? s.viewers : 0,
-          playbackUrl: s.playbackUrl,
-          channel: s.channel
-            ? { name: s.channel?.name, customURL: s.channel?.customURL }
-            : undefined,
-        }));
-        if (!cancelled) {
-          if (
-            mapped.length === 0 &&
-            process.env.NEXT_PUBLIC_DEMO_MODE === "true"
-          ) {
-            const demo: Stream[] = Array.from({ length: 9 }).map((_, i) => ({
-              id: `demo-${i + 1}`,
-              title: `Live Demo #${i + 1}`,
-              thumbnail: `https://placehold.co/640x360/png?text=Live+${i + 1}`,
-              category: i % 3 === 0 ? "gaming" : i % 3 === 1 ? "irl" : "music",
-              viewers: Math.floor(50 + Math.random() * 500),
-              playbackUrl: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
-            }));
-            setStreams(demo);
-          } else {
-            setStreams(mapped);
-          }
-        }
-      } catch {
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+ 
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -99,12 +131,13 @@ export default function Home() {
     [filtered]
   );
   const latest = useMemo(() => streams.slice(0, 6), [streams]);
+        
         const upcoming = useMemo(
           () =>
             Array.from({ length: 6 }).map((_, i) => ({
               id: `up-${i + 1}`,
               title: `Sắp phát #${i + 1}`,
-              thumbnail: `https://placehold.co/640x360/png?text=Upcoming+${i + 1}`,
+              thumbnail: UPCOMING_IMAGES[i % UPCOMING_IMAGES.length],
               category: i % 2 === 0 ? "gaming" : "irl",
               viewers: 0,
             })),

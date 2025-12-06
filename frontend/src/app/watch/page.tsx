@@ -187,6 +187,7 @@ function WatchContent() {
   }, []);
 
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
     if (!room) return;
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(room);
     if (process.env.NEXT_PUBLIC_DEMO_MODE === "true" && !isObjectId) return;
@@ -222,6 +223,7 @@ function WatchContent() {
     (async () => {
       try {
         if (!room) return;
+        if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
         const isObjectId = /^[0-9a-fA-F]{24}$/.test(room);
         if (isObjectId) {
           const res = await api.get(`/streams/${room}`);

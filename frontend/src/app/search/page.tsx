@@ -10,7 +10,6 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Users } from 'lucide-react';
 import StreamCard from '@/components/StreamCard';
-import api from '@/lib/api';
 import { Stream } from '@/types';
 type ChannelItem = { _id: string; name?: string; customURL?: string; avatar?: string; banner?: string; isLive?: boolean; followers?: number; category?: string; currentViewers?: number; peakViewers?: number };
 
@@ -21,6 +20,7 @@ function SearchContent() {
   const [loading, setLoading] = useState(false);
   const [streams, setStreams] = useState<Stream[]>([]);
   const [channels, setChannels] = useState<ChannelItem[]>([]);
+  const [tag, setTag] = useState<string>('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -29,82 +29,26 @@ function SearchContent() {
         setLoading(true);
         const qRaw = q || searchParams.get('q') || '';
         const qNormalized = qRaw.replace(/^@+/, '').trim();
-        const [sRes, cRes] = await Promise.all([
-          api.get('/streams/live').catch(() => ({ data: { data: { streams: [] } } })),
-          api.get('/channels', { params: { limit: 36, q: qNormalized || undefined } }).catch(() => ({ data: { data: [] } })),
-        ]);
-        const liveRaw = (sRes.data?.data?.streams || []) as { _id?: string; id?: string; title?: string; thumbnail?: string; category?: string; viewers?: number; playbackUrl?: string; channel?: { _id?: string; id?: string; name?: string; customURL?: string } }[];
-        const sList: Stream[] = liveRaw.filter((s) => s?._id || s?.id).map((s) => ({
-          id: String(s?._id || s?.id),
-          title: s?.title || 'Untitled',
-          thumbnail: s?.thumbnail || `https://placehold.co/640x360/png?text=${encodeURIComponent(s?.title || 'Live')}`,
-          category: s?.category || 'other',
-          viewers: typeof s?.viewers === 'number' ? s.viewers : 0,
-          playbackUrl: s?.playbackUrl,
-          channel: s?.channel ? { name: s.channel.name, customURL: s.channel.customURL } : undefined,
-        }));
-        const cListRaw = (cRes.data?.data || []) as { _id?: string; id?: string; name?: string; customURL?: string; avatar?: string; banner?: string; followers?: number; category?: string }[];
-        const liveByChannel = new Map<string, { id: string; playbackUrl?: string; viewers: number }>();
-        for (const s of liveRaw) {
-          const chId = s?.channel?._id || s?.channel?.id;
-          if (chId) liveByChannel.set(chId, { id: String(s?._id || s?.id || ''), playbackUrl: s?.playbackUrl, viewers: s?.viewers || 0 });
-        }
-        let cList: ChannelItem[] = cListRaw.map((c) => {
-          const id = c?._id || c?.id;
-          const live = id ? liveByChannel.get(id) : undefined;
-          return {
-            _id: id,
-            name: c?.name,
-            customURL: c?.customURL,
-            avatar: c?.avatar,
-            banner: c?.banner,
-            isLive: !!live,
-            followers: c?.followers,
-            category: c?.category,
-            currentViewers: live ? live.viewers : 0,
-            peakViewers: 0,
-          } as ChannelItem;
-        });
-        if (qNormalized) {
-          try {
-            const slugRes = await api.get(`/channels/@${qNormalized}`);
-            const ch = slugRes.data?.data || slugRes.data;
-            if (ch?._id && !cList.some((x) => x._id === ch._id)) {
-              const live = liveByChannel.get(ch._id);
-              cList.unshift({
-                _id: ch._id,
-                name: ch.name,
-                customURL: ch.customURL,
-                avatar: ch.avatar,
-                banner: ch.banner,
-                isLive: !!live,
-                followers: ch.followers,
-                category: ch.category,
-                currentViewers: live ? live.viewers : 0,
-                peakViewers: 0,
-              });
-            }
-          } catch {}
-        }
-        try {
-          const viewerResults = await Promise.allSettled(
-            cList.map((c) => api.get(`/channels/${c._id}/viewers`))
-          );
-          const byId = new Map<string, { current?: number; peak?: number }>();
-          viewerResults.forEach((r, idx) => {
-            if (r.status === 'fulfilled') {
-              const data = (r.value.data?.data || r.value.data) as { current?: number; peak?: number };
-              byId.set(cList[idx]._id, { current: data?.current, peak: data?.peak });
-            }
-          });
-          cList = cList.map((c) => {
-            const v = byId.get(c._id);
-            return { ...c, currentViewers: typeof v?.current === 'number' ? v.current : c.currentViewers, peakViewers: typeof v?.peak === 'number' ? v.peak : c.peakViewers };
-          });
-        } catch {}
+        const demoStreams: Stream[] = [
+          { id: 's-1', title: 'Liên Quân Leo Rank', thumbnail: 'https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80', category: 'gaming', viewers: 820, playbackUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', tags: ['moba','rank','vn'] },
+          { id: 's-2', title: 'Just Chatting Đêm Khuya', thumbnail: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80', category: 'irl', viewers: 540, playbackUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', tags: ['chat','late-night','vn'] },
+          { id: 's-3', title: 'Piano Chill', thumbnail: 'https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80', category: 'music', viewers: 230, playbackUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', tags: ['piano','chill','instrumental'] },
+          { id: 's-4', title: 'Valorant Rank Up', thumbnail: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80', category: 'gaming', viewers: 690, playbackUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', tags: ['valorant','ranked','fps'] },
+          { id: 's-5', title: 'Cover Acoustic', thumbnail: 'https://images.unsplash.com/photo-1511671782779-c1f6941983b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80', category: 'music', viewers: 275, playbackUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8', tags: ['acoustic','cover','guitar'] },
+        ];
+        const demoChannels: ChannelItem[] = [
+          { _id: 'ch-1', name: 'GamerVN', customURL: 'gamervn', avatar: 'https://i.pravatar.cc/100?u=gamervn', banner: 'https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', isLive: true, followers: 1200, category: 'gaming', currentViewers: 820, peakViewers: 1020 },
+          { _id: 'ch-2', name: 'ChillTalk', customURL: 'chilltalk', avatar: 'https://i.pravatar.cc/100?u=chilltalk', banner: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', isLive: true, followers: 980, category: 'irl', currentViewers: 540, peakViewers: 800 },
+          { _id: 'ch-3', name: 'LofiVN', customURL: 'lofivn', avatar: 'https://i.pravatar.cc/100?u=lofivn', banner: 'https://images.unsplash.com/photo-1511379938547-c1f6941983b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', isLive: false, followers: 1500, category: 'music', currentViewers: 0, peakViewers: 700 },
+          { _id: 'ch-4', name: 'AgentVN', customURL: 'agentvn', avatar: 'https://i.pravatar.cc/100?u=agentvn', banner: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', isLive: true, followers: 1100, category: 'gaming', currentViewers: 690, peakViewers: 950 },
+          { _id: 'ch-5', name: 'PianoVN', customURL: 'pianovn', avatar: 'https://i.pravatar.cc/100?u=pianovn', banner: 'https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', isLive: false, followers: 760, category: 'music', currentViewers: 0, peakViewers: 400 },
+        ];
+        const term = (qNormalized || '').toLowerCase();
+        const sFiltered = term ? demoStreams.filter((s) => s.title.toLowerCase().includes(term) || s.category.toLowerCase().includes(term)) : demoStreams;
+        const cFiltered = term ? demoChannels.filter((c) => (c.name || '').toLowerCase().includes(term) || (c.customURL || '').toLowerCase().includes(term)) : demoChannels;
         if (!cancelled) {
-          setStreams(sList);
-          setChannels(cList);
+          setStreams(sFiltered);
+          setChannels(cFiltered);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -127,15 +71,18 @@ function SearchContent() {
   const sFiltered = useMemo(() => {
     const termRaw = q.trim().toLowerCase();
     const term = termRaw.startsWith('@') ? termRaw.replace(/^@+/, '') : termRaw;
-    if (!term) return streams;
+    const tagOk = (s: Stream) => tag === 'all' ? true : (s.tags || []).includes(tag);
+    if (!term) return streams.filter(tagOk);
     return streams.filter((s) => {
       const title = s.title.toLowerCase();
       const cat = s.category.toLowerCase();
       const chName = (s.channel?.name || '').toLowerCase();
       const chSlug = (s.channel?.customURL || '').toLowerCase();
-      return title.includes(term) || cat.includes(term) || chName.includes(term) || chSlug.includes(term);
+      const byTag = (s.tags || []).some((t) => t.toLowerCase().includes(term));
+      return (title.includes(term) || cat.includes(term) || chName.includes(term) || chSlug.includes(term) || byTag) && tagOk(s);
     });
-  }, [q, streams]);
+  }, [q, streams, tag]);
+  const tags = useMemo(() => ['all', ...Array.from(new Set(streams.flatMap((s) => s.tags || [])))], [streams]);
   const cFiltered = useMemo(() => {
     const termRaw = q.trim().toLowerCase();
     const term = termRaw.startsWith('@') ? termRaw.replace(/^@+/, '') : termRaw;
@@ -154,6 +101,13 @@ function SearchContent() {
       </div>
       <div className="mb-3">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nhập từ khoá: tiêu đề, danh mục, tên kênh..." />
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {tags.map((t) => (
+          <button key={t} type="button" className={`h-8 px-3 rounded-md border ${tag === t ? 'bg-foreground text-background' : 'bg-background'}`} onClick={() => setTag(t)}>
+            {t.toUpperCase()}
+          </button>
+        ))}
       </div>
 
       {tab === 'streams' ? (

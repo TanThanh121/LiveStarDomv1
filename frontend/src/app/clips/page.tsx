@@ -14,14 +14,28 @@ export default function ClipsPage() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      const mock: ClipItem[] = Array.from({ length: 9 }).map((_, i) => ({
-        id: `clip-${i+1}`,
-        title: `Clip #${i+1}`,
-        thumbnail: `https://placehold.co/640x360?text=Clip+${i+1}`,
-        duration: `0:${10 + i}`,
-        plays: Math.floor(1000+Math.random()*50000),
-        category: i%2? 'irl':'gaming',
-      }));
+      const gaming = [
+        'https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80',
+        'https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80',
+        'https://images.unsplash.com/photo-1551033406-611cf9a28f76?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80',
+      ];
+      const irl = [
+        'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80',
+        'https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80',
+      ];
+      const mock: ClipItem[] = Array.from({ length: 9 }).map((_, i) => {
+        const category = i%2? 'irl':'gaming';
+        const pool = category==='gaming'? gaming : irl;
+        const thumbnail = pool[i % pool.length];
+        return {
+          id: `clip-${i+1}`,
+          title: `Clip #${i+1}`,
+          thumbnail,
+          duration: `0:${10 + i}`,
+          plays: Math.floor(1000+Math.random()*50000),
+          category,
+        };
+      });
       setItems(mock);
       setLoading(false);
     }, 500);
@@ -57,4 +71,3 @@ export default function ClipsPage() {
     </div>
   );
 }
-

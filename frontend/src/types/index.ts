@@ -6,6 +6,7 @@ export interface Stream {
   viewers: number;
   playbackUrl?: string;
   channel?: { name?: string; customURL?: string };
+  tags?: string[];
 }
 
 export interface Message {

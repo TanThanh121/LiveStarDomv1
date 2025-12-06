@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,38 +12,22 @@ export default function SchedulePage() {
   const [items, setItems] = useState<ScheduleItem[]>([]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        const res = await api.get('/schedules/upcoming', { params: { limit: 50 } });
-        const data = res.data?.data || res.data;
-        const arr = (data?.schedules || data || []) as Array<{ title?: string; scheduledStartTime?: string; channel?: { name?: string } }>
-        const mapDay = (dateStr: string) => {
-          const d = new Date(dateStr);
-          const wd = d.getDay();
-          return ['CN','T2','T3','T4','T5','T6','T7'][wd];
-        };
-        const toTime = (dateStr: string) => {
-          const d = new Date(dateStr);
-          const hh = String(d.getHours()).padStart(2,'0');
-          const mm = String(d.getMinutes()).padStart(2,'0');
-          return `${hh}:${mm}`;
-        };
-        const now = Date.now();
-        const list: ScheduleItem[] = arr.map((s) => ({
-          day: s.scheduledStartTime ? mapDay(s.scheduledStartTime) : 'T2',
-          time: s.scheduledStartTime ? toTime(s.scheduledStartTime) : '20:00',
-          title: s.title || 'Live',
-          channel: s.channel?.name || 'Kênh',
-          soon: s.scheduledStartTime ? (new Date(s.scheduledStartTime).getTime() - now) < 2*60*60*1000 : false,
-        }));
-        if (!cancelled) setItems(list);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
+    const t = setTimeout(() => {
+      const demo: ScheduleItem[] = [
+        { day: 'T2', time: '20:00', title: 'Valorant Rank Up', channel: 'AgentVN' },
+        { day: 'T2', time: '21:30', title: 'Just Chatting', channel: 'ChillTalk', soon: true },
+        { day: 'T3', time: '19:00', title: 'Liên Quân Leo Rank', channel: 'GamerVN' },
+        { day: 'T3', time: '22:00', title: 'Piano Chill', channel: 'PianoVN' },
+        { day: 'T4', time: '20:00', title: 'Tech Talk Weekly', channel: 'TechTalk' },
+        { day: 'T5', time: '18:30', title: 'Minecraft Sinh Tồn', channel: 'BuilderVN' },
+        { day: 'T6', time: '21:00', title: 'Acoustic Night', channel: 'AcousticVN' },
+        { day: 'T7', time: '20:00', title: 'Esports Highlights', channel: 'AgentVN' },
+        { day: 'CN', time: '19:30', title: 'Lofi Chill', channel: 'LofiVN' },
+      ];
+      setItems(demo);
+      setLoading(false);
+    }, 400);
+    return () => clearTimeout(t);
   }, []);
 
   const grouped = useMemo(() => {

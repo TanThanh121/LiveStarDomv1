@@ -8,7 +8,7 @@ import { useUserStore } from "@/stores/userStore";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Home, Video, Search, Grid3X3, User as UserIcon, LogOut, Moon, ChevronDown, Menu, LayoutDashboard, Shield, LifeBuoy, Star, Gift, BadgeCheck, Wallet, Settings, Sliders, Globe, ChevronRight, List } from "lucide-react";
+import { Home, Video, Search, Grid3X3, User as UserIcon, LogOut, Moon, ChevronDown, Menu, LayoutDashboard, Shield, LifeBuoy, Star, Gift, BadgeCheck, Wallet, Settings, Sliders, Globe, ChevronRight, List, Bell, Trophy } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { buttonVariants } from "@/components/ui/button";
@@ -64,6 +64,18 @@ export default function Header() {
               className={buttonVariants({ variant: pathname?.startsWith("/search") ? "default" : "ghost", size: "sm" })}
             >
               <Search className="size-4 mr-1" /> Tìm kiếm
+            </Link>
+            <Link
+              href="/notifications"
+              className={buttonVariants({ variant: pathname?.startsWith("/notifications") ? "default" : "ghost", size: "sm" })}
+            >
+              <Bell className="size-4 mr-1" /> Thông báo
+            </Link>
+            <Link
+              href="/leaderboard"
+              className={buttonVariants({ variant: pathname?.startsWith("/leaderboard") ? "default" : "ghost", size: "sm" })}
+            >
+              <Trophy className="size-4 mr-1" /> Bảng xếp hạng
             </Link>
             {isAuthed ? (
               <Link
@@ -139,6 +151,12 @@ export default function Header() {
                     <Link href="/account" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                       <UserIcon className="size-4" /> Tài khoản
                     </Link>
+                    <Link href="/notifications" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
+                      <Bell className="size-4" /> Thông báo
+                    </Link>
+                    <Link href="/leaderboard" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
+                      <Trophy className="size-4" /> Bảng xếp hạng
+                    </Link>
                     <Link href="/channels/me" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                       <Video className="size-4" /> Kênh của tôi
                     </Link>
@@ -190,6 +208,12 @@ export default function Header() {
                 <div className="py-1">
                   <Link href="/channels/me" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                     <Video className="size-4" /> Kênh
+                  </Link>
+                  <Link href="/notifications" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
+                    <Bell className="size-4" /> Thông báo
+                  </Link>
+                  <Link href="/leaderboard" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
+                    <Trophy className="size-4" /> Bảng xếp hạng
                   </Link>
                   <Link href="/dashboard/go-live" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                     <LayoutDashboard className="size-4" /> Bảng điều khiển

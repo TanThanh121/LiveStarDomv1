@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import api from '@/lib/api';
+ 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,46 +30,21 @@ type ChannelItem = {
 };
 
 export default function ChannelsPage() {
-  const [channels, setChannels] = useState<ChannelItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const demo: ChannelItem[] = [
+    { _id: 'ch-1', name: 'GamerVN', customURL: 'gamervn', banner: 'https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', category: 'gaming', tags: ['vi','rank'], followers: 1200, totalViews: 52000, _randomViewers: 820, _isLive: true, avatar: 'https://i.pravatar.cc/100?u=gamervn' },
+    { _id: 'ch-2', name: 'ChillTalk', customURL: 'chilltalk', banner: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', category: 'irl', tags: ['chat','chill'], followers: 980, totalViews: 31000, _randomViewers: 540, _isLive: true, avatar: 'https://i.pravatar.cc/100?u=chilltalk' },
+    { _id: 'ch-3', name: 'LofiVN', customURL: 'lofivn', banner: 'https://images.unsplash.com/photo-1511379938547-c1f6941983b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', category: 'music', tags: ['lofi','chill'], followers: 1500, totalViews: 45000, _randomViewers: 0, _isLive: false, avatar: 'https://i.pravatar.cc/100?u=lofivn' },
+    { _id: 'ch-4', name: 'AgentVN', customURL: 'agentvn', banner: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', category: 'gaming', tags: ['fps'], followers: 1100, totalViews: 38000, _randomViewers: 690, _isLive: true, avatar: 'https://i.pravatar.cc/100?u=agentvn' },
+    { _id: 'ch-5', name: 'PianoVN', customURL: 'pianovn', banner: 'https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', category: 'music', tags: ['piano'], followers: 760, totalViews: 22000, _randomViewers: 0, _isLive: false, avatar: 'https://i.pravatar.cc/100?u=pianovn' },
+    { _id: 'ch-6', name: 'BuilderVN', customURL: 'buildervn', banner: 'https://images.unsplash.com/photo-1551033406-611cf9a28f76?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80', category: 'gaming', tags: ['minecraft'], followers: 860, totalViews: 26000, _randomViewers: 510, _isLive: true, avatar: 'https://i.pravatar.cc/100?u=buildervn' },
+  ];
+  const [channels] = useState<ChannelItem[]>(demo);
+  const loading = false;
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | 'live' | 'offline'>('all');
   const [cat, setCat] = useState<string>('all');
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        const res = await api.get('/channels?limit=36');
-        const list: ChannelItem[] = (res.data?.data?.channels || res.data?.channels || []).map((c: ChannelItem) => ({
-          ...c,
-          _randomViewers: Math.floor(10 + Math.random() * 300),
-          _isLive: c.isLive ?? Math.random() > 0.5,
-        }));
-        if (!cancelled) setChannels(list);
-      } catch {
-        const mock: ChannelItem[] = Array.from({ length: 12 }).map((_, i) => ({
-          _id: `ch-${i + 1}`,
-          name: `Kênh #${i + 1}`,
-          customURL: `kenh_${i + 1}`,
-          banner: `https://placehold.co/1200x400?text=Banner+${i + 1}`,
-          category: i % 2 === 0 ? 'gaming' : 'irl',
-          tags: ['vi', 'chill'],
-          followers: Math.floor(100 + Math.random() * 2000),
-          totalViews: Math.floor(1000 + Math.random() * 50000),
-          _randomViewers: Math.floor(10 + Math.random() * 300),
-          _isLive: Math.random() > 0.5,
-        }));
-        if (!cancelled) setChannels(mock);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -130,7 +105,7 @@ export default function ChannelsPage() {
               <Card key={ch._id} className="group transition-all hover:shadow-md hover:border-ring">
                 <CardContent className="p-0">
                   <div className="relative w-full h-28 overflow-hidden rounded-t-md">
-                    <Image src={(ch.banner || `https://placehold.co/800x240?text=${encodeURIComponent(ch.name || ch.customURL || ch._id)}`)} alt="Banner" fill className="object-cover" />
+                    <Image src={(ch.banner || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=240&q=80')} alt="Banner" fill className="object-cover" />
                     <div className="absolute top-2 left-2 flex items-center gap-2">
                       {ch._isLive ? (
                         <Badge className="bg-red-600">LIVE</Badge>
@@ -179,4 +154,3 @@ export default function ChannelsPage() {
     </div>
   );
 }
-

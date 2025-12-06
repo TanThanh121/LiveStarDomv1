@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import api from '@/lib/api';
+ 
 
 type Follower = { id: string; username: string; avatar?: string; role: 'streamer' | 'mod' | 'vip' | 'viewer' };
 
@@ -18,33 +18,18 @@ export default function ChannelFollowersPage() {
   const [role, setRole] = useState<'all' | 'streamer' | 'mod' | 'vip' | 'viewer'>('all');
 
   useEffect(() => {
-    const run = async () => {
-      setLoading(true);
-      try {
-        const chRes = await api.get(`/channels/@${customURL}`);
-        const ch = (chRes.data?.data || chRes.data) as { _id?: string; id?: string };
-        const id = ch?._id || ch?.id;
-        if (!id) throw new Error('Không tìm thấy kênh');
-        const folRes = await api.get(`/follows/${id}/followers`, { params: { limit: 36 } });
-        const raw = (folRes.data?.data || folRes.data) as { follower?: { _id?: string; username?: string; avatar?: string; role?: string; isVerified?: boolean } }[];
-        const list: Follower[] = (raw || []).map((f) => {
-          const u = f?.follower || {};
-          const roleFlag = u?.role === 'moderator' ? 'mod' : u?.isVerified ? 'vip' : 'viewer';
-          return {
-            id: u?._id || '',
-            username: u?.username || 'unknown',
-            avatar: u?.avatar,
-            role: roleFlag,
-          };
-        });
-        setItems(list);
-      } catch {
-        setItems([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    run();
+    const t = setTimeout(() => {
+      const base = (customURL || 'kenh').toLowerCase();
+      const demo: Follower[] = Array.from({ length: 12 }).map((_, i) => ({
+        id: `u-${base}-${i+1}`,
+        username: `${base}_user_${i+1}`,
+        avatar: `https://i.pravatar.cc/80?u=${encodeURIComponent(`${base}_user_${i+1}`)}`,
+        role: i % 5 === 0 ? 'streamer' : i % 7 === 0 ? 'mod' : i % 3 === 0 ? 'vip' : 'viewer',
+      }));
+      setItems(demo);
+      setLoading(false);
+    }, 300);
+    return () => clearTimeout(t);
   }, [customURL]);
 
   const filtered = useMemo(() => {

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useAuthStore } from "@/stores/authStore";
 import { useUserStore } from "@/stores/userStore";
 import { toast } from "sonner";
+import { Users, Eye, UserIcon } from "lucide-react";
 
 type Channel = {
   _id: string;
@@ -152,10 +153,11 @@ export default function MyChannelPage() {
           fill
           className="object-cover"
         />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-transparent" />
       </div>
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 -mt-12">
+      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 -mt-16">
         <div className="flex items-end gap-4">
-          <Avatar className="size-20 border-2 border-background">
+          <Avatar className="size-28 -mt-16 border-2 border-background shadow-sm ring-2 ring-background">
             {avatarPreview || user?.avatar ? (
               <AvatarImage
                 alt=""
@@ -168,22 +170,35 @@ export default function MyChannelPage() {
           </Avatar>
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <div className="text-2xl font-semibold">{channel.name}</div>
+              <div className="text-3xl font-semibold">{channel.name}</div>
               {channel.isVerified ? (
                 <Badge className="bg-blue-600">Verified</Badge>
               ) : null}
             </div>
-            <div className="text-sm text-muted-foreground">
-              @{channel.customURL || user?.username} · {channel.followers}{" "}
-              followers · {channel.totalViews} views
+            <div className="mt-1 inline-flex items-center text-sm font-medium rounded-full px-3 py-1 
+  bg-white/10 backdrop-blur-md text-white 
+  border border-white/20 shadow-lg shadow-black/20">
+              @{channel.customURL || user?.username}
             </div>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-2 flex items-center gap-2">
+              <Badge variant="default" className="px-2 py-1 flex items-center gap-1">
+                <Users className="size-3" />{channel.followers}
+              </Badge>
+              <Badge variant="secondary" className="px-2 py-1 flex items-center gap-1">
+                <Eye className="size-3" />{channel.totalViews}
+              </Badge>
+            </div>
+            <div className="mt-3 flex gap-2 flex-wrap">
               {(() => {
                 const slug = channel.customURL || channel._id || user?.username || "";
                 return (
                   <>
-                    <Link href={`/channels/${encodeURIComponent(slug)}/followers`} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Followers</Link>
-                    <Link href={`/channels/${encodeURIComponent(slug)}/following`} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">Following</Link>
+                    <Button variant="outline" asChild className="h-8">
+                      <Link href={`/channels/${encodeURIComponent(slug)}/followers`}>Followers</Link>
+                    </Button>
+                    <Button variant="outline" asChild className="h-8">
+                      <Link href={`/channels/${encodeURIComponent(slug)}/following`}>Following</Link>
+                    </Button>
                   </>
                 );
               })()}
@@ -295,22 +310,20 @@ export default function MyChannelPage() {
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardContent className="p-6">
-              <div className="text-sm text-muted-foreground">Followers</div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" />Followers</div>
               <div className="text-2xl font-semibold">{channel.followers}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-6">
-              <div className="text-sm text-muted-foreground">Views</div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Eye className="size-4" />Views</div>
               <div className="text-2xl font-semibold">{channel.totalViews}</div>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-6">
-              <div className="text-sm text-muted-foreground">Trạng thái</div>
-              <div className="text-2xl font-semibold">
-                {user?.role === "creator" ? "Streamer" : "User"}
-              </div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><UserIcon className="size-4" />Trạng thái</div>
+              <div className="text-2xl font-semibold">{user?.role === "creator" ? "Streamer" : "User"}</div>
             </CardContent>
           </Card>
         </div>

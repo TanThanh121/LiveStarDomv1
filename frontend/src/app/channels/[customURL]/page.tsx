@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import api from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useAuthStore } from "@/stores/authStore";
+import { Users, Eye } from "lucide-react";
 
 type Channel = {
   _id: string;
@@ -28,81 +27,98 @@ export default function ChannelPublicPage() {
   const { customURL: slug } = useParams() as { customURL: string };
   const [channel, setChannel] = useState<Channel | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [curViewers, setCurViewers] = useState<number>(0);
   const [peakViewers, setPeakViewers] = useState<number>(0);
 
   useEffect(() => {
-    const run = async () => {
-      try {
-        const res = await api.get(`/channels/@${slug}`);
-        setChannel(res.data?.data || res.data);
-      } catch {
-        setError(
-          "Không tìm thấy kênh"
-        );
-      } finally {
-        setLoading(false);
-      }
+    const presets: Record<string, Channel> = {
+      gamervn: {
+        _id: "ch-1",
+        name: "GamerVN",
+        description: "Stream game mỗi tối",
+        banner: "https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
+        category: "gaming",
+        tags: ["vi", "rank"],
+        followers: 1200,
+        totalViews: 52000,
+        customURL: "gamervn",
+        isVerified: true,
+        owner: { username: "gamervn", displayName: "Gamer VN", avatar: "https://i.pravatar.cc/100?u=gamervn" },
+      },
+      chilltalk: {
+        _id: "ch-2",
+        name: "ChillTalk",
+        description: "Tán gẫu mỗi đêm",
+        banner: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
+        category: "irl",
+        tags: ["chat", "chill"],
+        followers: 980,
+        totalViews: 31000,
+        customURL: "chilltalk",
+        isVerified: false,
+        owner: { username: "chilltalk", displayName: "Chill Talk", avatar: "https://i.pravatar.cc/100?u=chilltalk" },
+      },
+      lofivn: {
+        _id: "ch-3",
+        name: "LofiVN",
+        description: "Nhạc lofi thư giãn",
+        banner: "https://images.unsplash.com/photo-1511671782779-c97e7120e0b7?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
+        category: "music",
+        tags: ["lofi", "chill"],
+        followers: 1500,
+        totalViews: 45000,
+        customURL: "lofivn",
+        isVerified: false,
+        owner: { username: "lofivn", displayName: "Lofi VN", avatar: "https://i.pravatar.cc/100?u=lofivn" },
+      },
     };
-    run();
+    const key = String(slug || "").toLowerCase();
+    const found = presets[key] || {
+      _id: "ch-x",
+      name: String(slug || "Kênh"),
+      description: "Kênh demo",
+      banner: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
+      category: "other",
+      tags: ["demo"],
+      followers: Math.floor(200 + Math.random() * 800),
+      totalViews: Math.floor(5000 + Math.random() * 50000),
+      customURL: key,
+      isVerified: false,
+      owner: { username: key, displayName: key, avatar: `https://i.pravatar.cc/100?u=${encodeURIComponent(key)}` },
+    } as Channel;
+    setChannel(found);
+    setCurViewers(Math.floor(50 + Math.random() * 400));
+    setPeakViewers(Math.floor(200 + Math.random() * 800));
+    setLoading(false);
   }, [slug]);
 
   useEffect(() => {
-    const fetchViewers = async () => {
-      try {
-        const id = channel?._id;
-        if (!id) return;
-        const res = await api.get(`/channels/${id}/viewers`);
-        const d = res.data?.data || res.data;
-        if (typeof d?.current === 'number') setCurViewers(d.current);
-        if (typeof d?.peak === 'number') setPeakViewers(d.peak);
-      } catch {}
-    };
-    fetchViewers();
+    if (!channel) return;
+    setCurViewers(Math.floor(50 + Math.random() * 400));
+    setPeakViewers(Math.floor(200 + Math.random() * 800));
   }, [channel]);
 
   useEffect(() => {
-    const check = async () => {
-      try {
-        const token = useAuthStore.getState().token;
-        if (!token) return;
-        const id = channel?._id;
-        if (!id) return;
-        const res = await api.get(`/follows/${id}/check`);
-        const data = res.data?.data || res.data;
-        setIsFollowing(!!data?.isFollowing);
-      } catch {
-        setIsFollowing(null);
-      }
-    };
-    check();
+    setIsFollowing(false);
   }, [channel]);
 
   const toggleFollow = async () => {
     if (!channel || saving) return;
-    const token = useAuthStore.getState().token;
-    if (!token) {
-      window.location.href = "/login";
-      return;
-    }
     setSaving(true);
     try {
       if (isFollowing) {
-        await api.delete(`/follows/${channel._id}`);
         setIsFollowing(false);
         setChannel((prev) => (prev ? { ...prev, followers: Math.max((prev.followers||0) - 1, 0) } : prev));
       } else {
-        await api.post(`/follows/${channel._id}`, { notifications: true });
         setIsFollowing(true);
         setChannel((prev) => (prev ? { ...prev, followers: (prev.followers||0) + 1 } : prev));
       }
-    } catch {
-      } finally {
-        setSaving(false);
-      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loading) {
@@ -163,16 +179,20 @@ export default function ChannelPublicPage() {
           <Avatar className="size-36 -mt-12 border-2 border-background shadow-sm ring-2 ring-background">
             {(() => {
               const a = channel.owner?.avatar;
-              if (!a) return null;
-              const src =
-                a.startsWith("http://") ||
-                a.startsWith("https://") ||
-                a.startsWith("data:")
-                  ? a
-                  : `/${a}`;
+              const defaultSrc = `https://i.pravatar.cc/100?u=${encodeURIComponent(channel.owner?.username || channel.customURL || slug)}`;
+              const src = (() => {
+                if (!a) return defaultSrc;
+                if (
+                  a.startsWith("http://") ||
+                  a.startsWith("https://") ||
+                  a.startsWith("data:")
+                )
+                  return a;
+                return `/${a}`;
+              })();
               return <AvatarImage alt="" src={src} />;
             })()}
-            <AvatarFallback>
+            <AvatarFallback className="bg-gradient-to-br from-indigo-500 to-purple-500 text-white">
               {channel.owner?.username?.[0]?.toUpperCase() || "U"}
             </AvatarFallback>
           </Avatar>
@@ -183,8 +203,15 @@ export default function ChannelPublicPage() {
                 <Badge className="bg-blue-600">Verified</Badge>
               ) : null}
             </div>
-            <div className="text-sm text-muted-foreground">
-              @{channel.customURL} · {channel.followers} followers · {channel.totalViews} views · {curViewers} viewers (peak {peakViewers})
+            <div className="inline-flex items-center text-sm font-medium rounded-md px-2 py-0.5 bg-black/40 backdrop-blur-sm text-white shadow-sm">@{channel.customURL}</div>
+            <div className="mt-2 flex items-center gap-2">
+              <Badge variant="default" className="px-2 py-1 flex items-center gap-1">
+                <Users className="size-3" />{channel.followers}
+              </Badge>
+              <Badge variant="secondary" className="px-2 py-1 flex items-center gap-1">
+                <Eye className="size-3" />{channel.totalViews}
+              </Badge>
+              <Badge variant="outline" className="px-2 py-1">{curViewers} viewers (peak {peakViewers})</Badge>
             </div>
             <div className="mt-3 flex gap-2">
               <Link
