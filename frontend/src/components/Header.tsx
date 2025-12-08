@@ -228,18 +228,18 @@ export default function Header() {
                     <LifeBuoy className="size-4" /> Cổng khiếu nại
                   </button>
                   <div className="h-px bg-border my-1" />
-                  <button type="button" className="flex w-full items-center gap-2 px-3 py-2 hover:bg-muted" onClick={() => toast.info("Gói đăng ký theo dõi sẽ khả dụng sau")}> 
+                  <Link href="/subscription" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                     <Star className="size-4" /> Gói đăng ký theo dõi
-                  </button>
+                  </Link>
                   <button type="button" className="flex w-full items-center gap-2 px-3 py-2 hover:bg-muted" onClick={() => toast.info("Quà tặng & Phần thưởng sẽ khả dụng sau")}> 
                     <Gift className="size-4" /> Quà tặng & Phần thưởng
                   </button>
                   <button type="button" className="flex w-full items-center gap-2 px-3 py-2 hover:bg-muted" onClick={() => toast.info("Huy hiệu mạng xã hội sẽ khả dụng sau")}> 
                     <BadgeCheck className="size-4" /> Huy hiệu mạng xã hội
                   </button>
-                  <button type="button" className="flex w-full items-center gap-2 px-3 py-2 hover:bg-muted" onClick={() => toast.info("Wallet sẽ khả dụng sau")}> 
-                    <Wallet className="size-4" /> Wallet
-                  </button>
+                  <Link href="/wallet" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
+                    <Wallet className="size-4" /> Ví
+                  </Link>
                   <Link href="/account" className="flex items-center gap-2 px-3 py-2 hover:bg-muted">
                     <Settings className="size-4" /> Cài đặt
                   </Link>

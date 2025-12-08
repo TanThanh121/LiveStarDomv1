@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import Hls from "hls.js";
 import ChatBox from "@/components/ChatBox";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Heart, Share2, Users, BarChart3 } from "lucide-react";
+import { Heart, Share2, Users, BarChart3, CircleDollarSign, Star, Coffee, Crown } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useSocket } from "@/hooks/useSocket";
@@ -57,6 +58,40 @@ function WatchContent() {
   const [mini, setMini] = useState(false);
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [playerTheme, setPlayerTheme] = useState<"dark" | "light">("dark");
+  const [donateOpen, setDonateOpen] = useState(false);
+  const [donateAmount, setDonateAmount] = useState<number>(20000);
+  const [donateAnon, setDonateAnon] = useState(false);
+  const [donateNote, setDonateNote] = useState("");
+  const [donateConfirm, setDonateConfirm] = useState(false);
+  const [wallet, setWallet] = useState<number>(() => {
+    try {
+      return Number(typeof window !== "undefined" ? localStorage.getItem("app_wallet_balance") || "0" : "0");
+    } catch {
+      return 0;
+    }
+  });
+  type Tx = { id: string; type: "topup" | "donate" | "subscription"; amount: number; note?: string; date: number };
+  type ActiveSub = { planId: string; planName: string; amount: number; start: number; expires: number; autoRenew: boolean };
+  type SubsMap = Record<string, ActiveSub>;
+  const [subs, setSubs] = useState<SubsMap>(() => {
+    try {
+      const s = typeof window !== "undefined" ? localStorage.getItem("app_channel_subs") : null;
+      return s ? (JSON.parse(s) as SubsMap) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [subOpen, setSubOpen] = useState(false);
+  const plans = useMemo(() => (
+    [
+      { id: "basic", name: "Basic", amount: 30000, durationDays: 30 },
+      { id: "standard", name: "Standard", amount: 70000, durationDays: 30 },
+      { id: "premium", name: "Premium", amount: 150000, durationDays: 30 },
+    ]
+  ), []);
+  const [selectedPlan, setSelectedPlan] = useState<string>("standard");
+  const [voucher, setVoucher] = useState("");
+  const [subConfirm, setSubConfirm] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const retriesRef = useRef(0);
@@ -501,6 +536,19 @@ function WatchContent() {
                   type="button"
                   variant="outline"
                   className="h-8"
+                  onClick={() => setDonateOpen((v) => !v)}
+                >
+                  <CircleDollarSign className="size-4 mr-1" />
+                  Donate
+                </Button>
+                <Button type="button" variant="outline" className="h-8" onClick={() => setSubOpen((v) => !v)}>
+                  <Star className="size-4 mr-1" />
+                  Subscribe
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
                   onClick={() => {
                     setIsFollowing((f) => !f);
                     setFollowers((n) => n + (isFollowing ? -1 : 1));
@@ -596,6 +644,147 @@ function WatchContent() {
                   Theme: {playerTheme}
                 </Button>
               </div>
+              {donateOpen ? (
+                <div className="mt-2 p-3 rounded-md border bg-popover text-sm space-y-2 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">Donate cho @{room}</span>
+                    <span className="ml-auto">Số dư: {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(wallet)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 10000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(10000)}>
+                      <Coffee className="size-4 mr-1 inline" /> 10.000đ
+                    </button>
+                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 20000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(20000)}>
+                      <Heart className="size-4 mr-1 inline" /> 20.000đ
+                    </button>
+                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 50000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(50000)}>
+                      <Star className="size-4 mr-1 inline" /> 50.000đ
+                    </button>
+                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 100000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(100000)}>
+                      <Crown className="size-4 mr-1 inline" /> 100.000đ
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                    <Input value={String(donateAmount)} onChange={(e) => setDonateAmount(Number(e.target.value || "0"))} placeholder="Số tiền" />
+                    <label className="flex items-center gap-2 px-2">
+                      <input type="checkbox" checked={donateAnon} onChange={() => setDonateAnon((v) => !v)} /> Ẩn danh
+                    </label>
+                  </div>
+                  <Input value={donateNote} onChange={(e) => setDonateNote(e.target.value)} placeholder="Lời nhắn" />
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        const amt = donateAmount;
+                        if (amt <= 0) { toast.error("Số tiền không hợp lệ"); return; }
+                        if (wallet < amt) { toast.error("Số dư không đủ"); return; }
+                        setDonateConfirm(true);
+                      }}
+                    >
+                      Xác nhận
+                    </Button>
+                    <Link href="/wallet" className="text-xs px-3 py-2 rounded-md border hover:bg-muted">Nạp thêm</Link>
+                    <Button type="button" variant="outline" onClick={() => { setDonateOpen(false); setDonateConfirm(false); }} className="h-8">Đóng</Button>
+                  </div>
+                  {donateConfirm ? (
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="text-xs text-muted-foreground">Bạn có chắc chắn?</span>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          const amt = donateAmount;
+                          const b = wallet - amt;
+                          const tx = { id: crypto.randomUUID(), type: "donate", amount: amt, note: `To: ${room}${donateAnon ? " (ẩn danh)" : ""}${donateNote ? " - " + donateNote : ""}`, date: new Date().getTime() };
+                          try {
+                            const h = JSON.parse(localStorage.getItem("app_wallet_tx") || "[]");
+                            const nx = [tx, ...h].slice(0, 50);
+                            localStorage.setItem("app_wallet_tx", JSON.stringify(nx));
+                            localStorage.setItem("app_wallet_balance", String(b));
+                          } catch {}
+                          setWallet(b);
+                          setDonateConfirm(false);
+                          setDonateOpen(false);
+                          toast.success("Đã donate " + new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amt));
+                        }}
+                      >
+                        Đồng ý
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => setDonateConfirm(false)}>Hủy</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              {subOpen ? (
+                <div className="mt-2 p-3 rounded-md border bg-popover text-sm space-y-2 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">Subscribe kênh @{room}</span>
+                    <span className="ml-auto">Số dư: {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(wallet)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {plans.map((p) => (
+                      <button key={p.id} type="button" className={`h-8 px-3 rounded-md border ${selectedPlan === p.id ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setSelectedPlan(p.id)}>
+                        {p.name} · {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(p.amount)} · {p.durationDays} ngày
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                    <Input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="Mã giảm giá (ví dụ: GIAM10)" />
+                    <Badge variant="secondary" className="h-8 px-2 flex items-center">Tùy chọn</Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        const plan = plans.find((p) => p.id === selectedPlan);
+                        if (!plan) return;
+                        let amt = plan.amount;
+                        if (voucher.trim().toUpperCase() === "GIAM10") amt = Math.round(amt * 0.9);
+                        if (amt <= 0) { toast.error("Số tiền không hợp lệ"); return; }
+                        if (wallet < amt) { toast.error("Số dư không đủ"); return; }
+                        setSubConfirm(true);
+                      }}
+                    >
+                      Xác nhận đăng ký
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => { setSubOpen(false); setSubConfirm(false); }} className="h-8">Đóng</Button>
+                  </div>
+                  {subConfirm ? (
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="text-xs text-muted-foreground">Bạn có chắc chắn?</span>
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          const plan = plans.find((p) => p.id === selectedPlan);
+                          if (!plan) return;
+                          let amt = plan.amount;
+                          if (voucher.trim().toUpperCase() === "GIAM10") amt = Math.round(amt * 0.9);
+                          const b = wallet - amt;
+                          const now = new Date().getTime();
+                          const expires = now + plan.durationDays * 24 * 60 * 60 * 1000;
+                          const sub: ActiveSub = { planId: plan.id, planName: plan.name, amount: amt, start: now, expires, autoRenew: false };
+                          try {
+                            const h = JSON.parse(localStorage.getItem("app_wallet_tx") || "[]") as Tx[];
+                            const tx: Tx = { id: crypto.randomUUID(), type: "subscription", amount: amt, note: `Plan: ${plan.name} · Channel: ${room}` , date: now };
+                            const nx = [tx, ...h].slice(0, 50);
+                            localStorage.setItem("app_wallet_tx", JSON.stringify(nx));
+                            localStorage.setItem("app_wallet_balance", String(b));
+                            const ns: SubsMap = { ...subs, [room]: sub };
+                            localStorage.setItem("app_channel_subs", JSON.stringify(ns));
+                          } catch {}
+                          setWallet(b);
+                          setSubs((prev) => ({ ...prev, [room]: sub }));
+                          setSubConfirm(false);
+                          setSubOpen(false);
+                          toast.success("Đã đăng ký gói " + plan.name + " cho @" + room + " với " + new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amt));
+                        }}
+                      >
+                        Đồng ý
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => setSubConfirm(false)}>Hủy</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <div
                 className="flex flex-wrap items-center gap-2 text-sm mt-2"
                 aria-label="Thông tin chi tiết stream"

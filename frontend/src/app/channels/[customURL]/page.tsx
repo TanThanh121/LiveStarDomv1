@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Users, Eye } from "lucide-react";
+import { toast } from "sonner";
 
 type Channel = {
   _id: string;
@@ -32,6 +35,35 @@ export default function ChannelPublicPage() {
   const [saving, setSaving] = useState(false);
   const [curViewers, setCurViewers] = useState<number>(0);
   const [peakViewers, setPeakViewers] = useState<number>(0);
+  type Tx = { id: string; type: "topup" | "donate" | "subscription"; amount: number; note?: string; date: number };
+  type ActiveSub = { planId: string; planName: string; amount: number; start: number; expires: number; autoRenew: boolean };
+  type SubsMap = Record<string, ActiveSub>;
+  const plans = [
+    { id: "basic", name: "Basic", amount: 30000, durationDays: 30 },
+    { id: "standard", name: "Standard", amount: 70000, durationDays: 30 },
+    { id: "premium", name: "Premium", amount: 150000, durationDays: 30 },
+  ];
+  const [balance, setBalance] = useState<number>(() => {
+    try {
+      return Number(typeof window !== "undefined" ? localStorage.getItem("app_wallet_balance") || "0" : "0");
+    } catch {
+      return 0;
+    }
+  });
+  const [selected, setSelected] = useState<string>("standard");
+  const [subs, setSubs] = useState<SubsMap>(() => {
+    try {
+      const s = typeof window !== "undefined" ? localStorage.getItem("app_channel_subs") : null;
+      return s ? (JSON.parse(s) as SubsMap) : {};
+    } catch {
+      return {};
+    }
+  });
+  const channelKey = (channel?.customURL || slug || "").trim();
+  const active: ActiveSub | null = channelKey ? subs[channelKey] || null : null;
+  const [voucher, setVoucher] = useState("");
+  const [subOpen, setSubOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
 
   useEffect(() => {
     const presets: Record<string, Channel> = {
@@ -213,22 +245,29 @@ export default function ChannelPublicPage() {
               </Badge>
               <Badge variant="outline" className="px-2 py-1">{curViewers} viewers (peak {peakViewers})</Badge>
             </div>
-            <div className="mt-3 flex gap-2">
-              <Link
-                href={`/watch?room=${encodeURIComponent(channel._id || slug)}`}
-                className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
-              >
-                Xem live
-              </Link>
-              <Link
-                href="/dashboard/go-live"
-                className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
-              >
-                Go Live
-              </Link>
-              <button type="button" onClick={toggleFollow} disabled={saving} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">
-                {isFollowing ? "Bỏ theo dõi" : "Theo dõi"}
-              </button>
+        <div className="mt-3 flex gap-2">
+          <Link
+            href={`/watch?room=${encodeURIComponent(channel._id || slug)}`}
+            className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+          >
+            Xem live
+          </Link>
+          <Link
+            href="/dashboard/go-live"
+            className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+          >
+            Go Live
+          </Link>
+          <button
+            type="button"
+            className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
+            onClick={() => setSubOpen(true)}
+          >
+            Subscribe
+          </button>
+          <button type="button" onClick={toggleFollow} disabled={saving} className="text-xs px-3 py-1 rounded-md border hover:bg-muted">
+            {isFollowing ? "Bỏ theo dõi" : "Theo dõi"}
+          </button>
               <Link
                 href={`/channels/${encodeURIComponent(slug)}/followers`}
                 className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
@@ -285,6 +324,84 @@ export default function ChannelPublicPage() {
             </CardContent>
           </Card>
         </div>
+        {subOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div className="absolute inset-0 bg-black/50" onClick={() => { setSubOpen(false); setConfirm(false); }} />
+            <Card className="relative z-10 w-full max-w-lg">
+              <CardContent className="p-6 space-y-3">
+                <div className="text-lg font-medium">Đăng ký theo dõi kênh</div>
+                <div className="text-sm">Kênh: <Badge variant="secondary">{`@${channel?.customURL || slug}`}</Badge></div>
+                <div className="text-sm">Số dư: <span className="font-medium">{new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(balance)}</span></div>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {plans.map((p) => (
+                    <Button key={p.id} type="button" variant={selected === p.id ? "default" : "outline"} className="h-9" onClick={() => setSelected(p.id)}>
+                      {p.name} · {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(p.amount)} · {p.durationDays} ngày
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="Mã giảm giá (ví dụ: GIAM10)" />
+                  <Badge variant="secondary">Tùy chọn</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      const plan = plans.find((p) => p.id === selected);
+                      if (!plan) return;
+                      let amt = plan.amount;
+                      if (voucher.trim().toUpperCase() === "GIAM10") amt = Math.round(amt * 0.9);
+                      if (amt <= 0) { toast.error("Số tiền không hợp lệ"); return; }
+                      if (balance < amt) { toast.error("Số dư không đủ"); return; }
+                      setConfirm(true);
+                    }}
+                  >
+                    Xác nhận đăng ký
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => { setSubOpen(false); setConfirm(false); }}>Đóng</Button>
+                </div>
+                {confirm ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Bạn có chắc chắn?</span>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        const plan = plans.find((p) => p.id === selected);
+                        if (!plan || !channelKey) return;
+                        let amt = plan.amount;
+                        if (voucher.trim().toUpperCase() === "GIAM10") amt = Math.round(amt * 0.9);
+                        const b = balance - amt;
+                        const now = new Date().getTime();
+                        const expires = now + plan.durationDays * 24 * 60 * 60 * 1000;
+                        const sub: ActiveSub = { planId: plan.id, planName: plan.name, amount: amt, start: now, expires, autoRenew: false };
+                        try {
+                          const h = JSON.parse(localStorage.getItem("app_wallet_tx") || "[]") as Tx[];
+                          const tx: Tx = { id: crypto.randomUUID(), type: "subscription", amount: amt, note: `Plan: ${plan.name} · Channel: ${channelKey}`, date: now };
+                          const nx = [tx, ...h].slice(0, 50);
+                          localStorage.setItem("app_wallet_tx", JSON.stringify(nx));
+                          localStorage.setItem("app_wallet_balance", String(b));
+                          const ns: SubsMap = { ...subs, [channelKey]: sub };
+                          localStorage.setItem("app_channel_subs", JSON.stringify(ns));
+                        } catch {}
+                        setBalance(b);
+                        setSubs((prev) => ({ ...prev, [channelKey]: sub }));
+                        setConfirm(false);
+                        setSubOpen(false);
+                        toast.success("Đã đăng ký gói " + plan.name + " cho @" + channelKey + " với " + new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amt));
+                      }}
+                    >
+                      Đồng ý
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => setConfirm(false)}>Hủy</Button>
+                  </div>
+                ) : null}
+                {active ? (
+                  <div className="mt-2 text-xs text-muted-foreground">Gói hiện tại: {active.planName} · Hết hạn {new Date(active.expires).toLocaleString("vi-VN")}</div>
+                ) : null}
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
       </div>
     </div>
   );
