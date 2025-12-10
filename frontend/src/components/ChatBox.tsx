@@ -83,8 +83,8 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [attachment, setAttachment] = useState<{ name: string } | null>(null);
 
-  const listHeightClass = heightVariant === "split" ? "h-[calc(50vh-160px)]" : "h-[calc(100vh-220px)]";
-  const containerClass = `w-full md:w-80 ${bordered ? 'border-l' : ''}`;
+  const listHeightClass = "h-full";
+  const containerClass = `w-full md:w-80 ${bordered ? 'border-l' : ''} ${heightVariant === "split" ? "flex-1 min-h-0" : "h-full"} flex flex-col`;
   const displayMessages = useMemo(() => {
     if (!onlySubscribers) return messages;
     return messages.filter((m) => roleOf(m.user.username) === "vip");
@@ -122,7 +122,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setInput(e.target.value);
     startTyping(streamId);
   };
@@ -200,9 +200,9 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
           </div>
         ) : null}
       </div>
-      <div className="relative">
+      <div className="relative flex-1 min-h-0 flex flex-col">
         {tab === "chat" ? (
-          <div className={`space-y-3 overflow-y-auto ${listHeightClass} p-4`}>
+          <div className={`space-y-3 overflow-y-auto flex-1 ${listHeightClass} p-4`}>
             {pollActive ? (
               <div className="mb-2 p-2 rounded border bg-muted">
                 <div className="text-xs font-medium">Poll</div>
@@ -261,7 +261,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             ))}
           </div>
         ) : (
-          <div className={`${listHeightClass} p-4 space-y-2`}>
+          <div className={`overflow-y-auto flex-1 ${listHeightClass} p-4 space-y-2`}>
             <div className="mb-2 flex flex-wrap gap-2 text-xs">
               <button type="button" className={`px-2 py-1 rounded ${roleFilter === "all" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("all")}>Tất cả</button>
               <button type="button" className={`px-2 py-1 rounded ${roleFilter === "streamer" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("streamer")}>Streamer</button>
@@ -290,11 +290,6 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             </div>
           </div>
         )}
-        <div className="pointer-events-none absolute bottom-12 left-0 right-0 h-24">
-          {hearts.map((k) => (
-            <div key={k} className="absolute left-1/2 -translate-x-1/2 animate-bounce text-xl">❤️</div>
-          ))}
-        </div>
         <div className="px-4 pb-2 border-t">
           <div className="text-xs font-medium mb-1">Top fan</div>
           {topFans.length === 0 ? (
@@ -311,11 +306,16 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             </ul>
           )}
         </div>
+        <div className="pointer-events-none absolute bottom-12 left-0 right-0 h-24">
+          {hearts.map((k) => (
+            <div key={k} className="absolute left-1/2 -translate-x-1/2 animate-bounce text-xl">❤️</div>
+          ))}
+        </div>
       </div>
-      <div className="p-3 space-y-2">
+      <div className="p-3 space-y-2 border-t">
         <Textarea
           value={input}
-          onChange={(e) => handleInputChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+          onChange={(e) => handleInputChange(e)}
           onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
