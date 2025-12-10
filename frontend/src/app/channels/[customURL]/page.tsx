@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Users, Eye } from "lucide-react";
+import { Users, Eye, MessageCircle, ThumbsUp, Share2, ImagePlus, Send } from "lucide-react";
 import { toast } from "sonner";
+import api from "@/lib/api";
+import { useAuthStore } from "@/stores/authStore";
+import { Textarea } from "@/components/ui/textarea";
 
 type Channel = {
   _id: string;
@@ -26,15 +29,35 @@ type Channel = {
   owner?: { username: string; displayName?: string; avatar?: string };
 };
 
+type Post = {
+  id: string;
+  author: { username: string; avatar?: string };
+  content: string;
+  images: string[];
+  videos: string[];
+  createdAt: number;
+  likes: number;
+  liked?: boolean;
+  comments: Array<{ id: string; user: { username: string; avatar?: string }; text: string; createdAt: number }>;
+};
+
 export default function ChannelPublicPage() {
   const { customURL: slug } = useParams() as { customURL: string };
   const [channel, setChannel] = useState<Channel | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [curViewers, setCurViewers] = useState<number>(0);
   const [peakViewers, setPeakViewers] = useState<number>(0);
+  const token = useAuthStore((s) => s.token);
+  const isAuthed = useMemo(() => Boolean(token), [token]);
+  const backendBase = useMemo(() => {
+    const base = (process.env.NEXT_PUBLIC_API_URL || "")
+      .replace(/\/$/, "")
+      .replace(/\/api$/, "") || "http://localhost:4000";
+    return base;
+  }, []);
   type Tx = { id: string; type: "topup" | "donate" | "subscription"; amount: number; note?: string; date: number };
   type ActiveSub = { planId: string; planName: string; amount: number; start: number; expires: number; autoRenew: boolean };
   type SubsMap = Record<string, ActiveSub>;
@@ -64,90 +87,206 @@ export default function ChannelPublicPage() {
   const [voucher, setVoucher] = useState("");
   const [subOpen, setSubOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  type ScheduleItem = { _id: string; title?: string; description?: string; scheduledStartTime?: string; scheduledEndTime?: string; status?: string };
+  const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
+  const [schedLoading, setSchedLoading] = useState<boolean>(false);
+
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [postText, setPostText] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const imagePreviews = useMemo(() => imageFiles.map((f) => URL.createObjectURL(f)), [imageFiles]);
+  const videoRef = useRef<HTMLInputElement>(null);
+  const [videoFiles, setVideoFiles] = useState<File[]>([]);
+  const videoPreviews = useMemo(() => videoFiles.map((f) => URL.createObjectURL(f)), [videoFiles]);
+  const [commentTexts, setCommentTexts] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const presets: Record<string, Channel> = {
-      gamervn: {
-        _id: "ch-1",
-        name: "GamerVN",
-        description: "Stream game mỗi tối",
-        banner: "https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
-        category: "gaming",
-        tags: ["vi", "rank"],
-        followers: 1200,
-        totalViews: 52000,
-        customURL: "gamervn",
-        isVerified: true,
-        owner: { username: "gamervn", displayName: "Gamer VN", avatar: "https://i.pravatar.cc/100?u=gamervn" },
-      },
-      chilltalk: {
-        _id: "ch-2",
-        name: "ChillTalk",
-        description: "Tán gẫu mỗi đêm",
-        banner: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
-        category: "irl",
-        tags: ["chat", "chill"],
-        followers: 980,
-        totalViews: 31000,
-        customURL: "chilltalk",
-        isVerified: false,
-        owner: { username: "chilltalk", displayName: "Chill Talk", avatar: "https://i.pravatar.cc/100?u=chilltalk" },
-      },
-      lofivn: {
-        _id: "ch-3",
-        name: "LofiVN",
-        description: "Nhạc lofi thư giãn",
-        banner: "https://images.unsplash.com/photo-1511671782779-c97e7120e0b7?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
-        category: "music",
-        tags: ["lofi", "chill"],
-        followers: 1500,
-        totalViews: 45000,
-        customURL: "lofivn",
-        isVerified: false,
-        owner: { username: "lofivn", displayName: "Lofi VN", avatar: "https://i.pravatar.cc/100?u=lofivn" },
-      },
+    const run = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await api.get(`/channels/@${encodeURIComponent(slug)}`);
+        const ch = res.data?.data || res.data;
+        setChannel(ch);
+      } catch (e: unknown) {
+        const status = (e as { response?: { status?: number } }).response?.status;
+        if (status === 404) {
+          setError("Không tìm thấy kênh");
+        } else {
+          const msg = (e as { response?: { data?: { message?: string } } }).response?.data?.message || "Không tải được kênh";
+          setError(msg);
+        }
+        setChannel(null);
+      } finally {
+        setLoading(false);
+      }
     };
-    const key = String(slug || "").toLowerCase();
-    const found = presets[key] || {
-      _id: "ch-x",
-      name: String(slug || "Kênh"),
-      description: "Kênh demo",
-      banner: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=400&q=80",
-      category: "other",
-      tags: ["demo"],
-      followers: Math.floor(200 + Math.random() * 800),
-      totalViews: Math.floor(5000 + Math.random() * 50000),
-      customURL: key,
-      isVerified: false,
-      owner: { username: key, displayName: key, avatar: `https://i.pravatar.cc/100?u=${encodeURIComponent(key)}` },
-    } as Channel;
-    setChannel(found);
-    setCurViewers(Math.floor(50 + Math.random() * 400));
-    setPeakViewers(Math.floor(200 + Math.random() * 800));
-    setLoading(false);
+    if (slug) run();
   }, [slug]);
 
   useEffect(() => {
-    if (!channel) return;
-    setCurViewers(Math.floor(50 + Math.random() * 400));
-    setPeakViewers(Math.floor(200 + Math.random() * 800));
-  }, [channel]);
+    const fetchViewers = async () => {
+      if (!channel?._id) return;
+      try {
+        const res = await api.get(`/channels/${channel._id}/viewers`);
+        const data = res.data?.data || res.data;
+        setCurViewers(Number(data?.current || 0));
+        setPeakViewers(Number(data?.peak || 0));
+      } catch {}
+    };
+    fetchViewers();
+  }, [channel?._id]);
 
   useEffect(() => {
-    setIsFollowing(false);
-  }, [channel]);
+    const fetchSchedules = async () => {
+      if (!channel?._id) return;
+      try {
+        setSchedLoading(true);
+        const res = await api.get(`/schedules/channel/${channel._id}`);
+        const d = res.data?.data || res.data;
+        const list = (d?.schedules || []) as ScheduleItem[];
+        setSchedules(list);
+      } catch {
+        setSchedules([]);
+      } finally {
+        setSchedLoading(false);
+      }
+    };
+    fetchSchedules();
+  }, [channel?._id]);
+
+  useEffect(() => {
+    const owner = ((channel as Record<string, unknown>)?.owner as { username?: string; avatar?: string } | undefined) || undefined;
+    const username = owner?.username || channel?.customURL || slug || "user";
+    let avatar = owner?.avatar || "";
+    if (avatar.startsWith("/uploads")) avatar = `${backendBase}${avatar}`;
+    const now = Date.now();
+    const demo: Post[] = [
+      {
+        id: crypto.randomUUID(),
+        author: { username, avatar },
+        content: "Chào mọi người, hôm nay mình sẽ live lúc 20:00!",
+        images: [],
+        videos: [],
+        createdAt: now - 3600_000,
+        likes: 12,
+        liked: false,
+        comments: [
+          { id: crypto.randomUUID(), user: { username: "viewer1" }, text: "Hóng nhé!", createdAt: now - 3500_000 },
+        ],
+      },
+      {
+        id: crypto.randomUUID(),
+        author: { username, avatar },
+        content: "Ảnh hậu trường buổi stream",
+        images: [
+          "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=60",
+          "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=800&q=60",
+        ],
+        videos: [],
+        createdAt: now - 7200_000,
+        likes: 32,
+        liked: false,
+        comments: [],
+      },
+      {
+        id: crypto.randomUUID(),
+        author: { username, avatar },
+        content: "Teaser video ngắn",
+        images: [],
+        videos: [
+          "https://www.w3schools.com/html/mov_bbb.mp4",
+        ],
+        createdAt: now - 5400_000,
+        likes: 8,
+        liked: false,
+        comments: [],
+      },
+    ];
+    setPosts(demo);
+  }, [channel, backendBase, slug]);
+
+  const onSelectImages = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 4);
+    setImageFiles(files);
+  };
+  const onSelectVideos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 2);
+    setVideoFiles(files);
+  };
+  const submitPost = async () => {
+    const content = postText.trim();
+    if (!content && imageFiles.length === 0 && videoFiles.length === 0) return;
+    const owner = ((channel as Record<string, unknown>)?.owner as { username?: string; avatar?: string } | undefined) || undefined;
+    const username = owner?.username || channel?.customURL || slug || "user";
+    let avatar = owner?.avatar || "";
+    if (avatar.startsWith("/uploads")) avatar = `${backendBase}${avatar}`;
+    const newPost: Post = {
+      id: crypto.randomUUID(),
+      author: { username, avatar },
+      content,
+      images: imagePreviews,
+      videos: videoPreviews,
+      createdAt: Date.now(),
+      likes: 0,
+      liked: false,
+      comments: [],
+    };
+    setPosts((prev) => [newPost, ...prev]);
+    setPostText("");
+    setImageFiles([]);
+    setVideoFiles([]);
+  };
+  const toggleLike = (id: string) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === id ? { ...p, liked: !p.liked, likes: p.liked ? Math.max(0, p.likes - 1) : p.likes + 1 } : p
+      )
+    );
+  };
+  const submitComment = (id: string) => {
+    const text = (commentTexts[id] || "").trim();
+    if (!text) return;
+    const c = { id: crypto.randomUUID(), user: { username: "you" }, text, createdAt: Date.now() };
+    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, comments: [...p.comments, c] } : p)));
+    setCommentTexts((prev) => ({ ...prev, [id]: "" }));
+  };
+
+  useEffect(() => {
+    const checkFollow = async () => {
+      if (!isAuthed || !channel?._id) {
+        setIsFollowing(null);
+        return;
+      }
+      try {
+        const res = await api.get(`/follows/${channel._id}/check`);
+        const data = res.data?.data || res.data;
+        setIsFollowing(Boolean(data?.isFollowing));
+      } catch {
+        setIsFollowing(null);
+      }
+    };
+    checkFollow();
+  }, [isAuthed, channel?._id]);
 
   const toggleFollow = async () => {
     if (!channel || saving) return;
+    if (!isAuthed) { toast.error("Vui lòng đăng nhập"); return; }
     setSaving(true);
     try {
       if (isFollowing) {
+        await api.delete(`/follows/${channel._id}`);
         setIsFollowing(false);
-        setChannel((prev) => (prev ? { ...prev, followers: Math.max((prev.followers||0) - 1, 0) } : prev));
+        setChannel((prev) => (prev ? { ...prev, followers: Math.max((prev.followers || 0) - 1, 0) } : prev));
       } else {
+        await api.post(`/follows/${channel._id}`);
         setIsFollowing(true);
-        setChannel((prev) => (prev ? { ...prev, followers: (prev.followers||0) + 1 } : prev));
+        setChannel((prev) => (prev ? { ...prev, followers: (prev.followers || 0) + 1 } : prev));
       }
+    } catch (e: unknown) {
+      const msg = (e as { response?: { data?: { message?: string } } }).response?.data?.message || "Thao tác thất bại";
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -193,12 +332,8 @@ export default function ChannelPublicPage() {
           src={(() => {
             const b = channel.banner;
             if (!b) return "/default-banner.png";
-            if (
-              b.startsWith("http://") ||
-              b.startsWith("https://") ||
-              b.startsWith("data:")
-            )
-              return b;
+            if (b.startsWith("/uploads")) return `${backendBase}${b}`;
+            if (b.startsWith("http://") || b.startsWith("https://") || b.startsWith("data:")) return b;
             return `/${b}`;
           })()}
           alt="Banner"
@@ -210,22 +345,21 @@ export default function ChannelPublicPage() {
         <div className="flex items-end gap-4">
           <Avatar className="size-36 -mt-12 border-2 border-background shadow-sm ring-2 ring-background">
             {(() => {
-              const a = channel.owner?.avatar;
-              const defaultSrc = `https://i.pravatar.cc/100?u=${encodeURIComponent(channel.owner?.username || channel.customURL || slug)}`;
+              const owner = ((channel as Record<string, unknown>)?.owner as { username?: string; avatar?: string } | undefined) || undefined;
+              const a = owner?.avatar;
+              const u = owner?.username;
+              const key = u || channel.customURL || slug;
+              const defaultSrc = `https://i.pravatar.cc/100?u=${encodeURIComponent(key || "u")}`;
               const src = (() => {
                 if (!a) return defaultSrc;
-                if (
-                  a.startsWith("http://") ||
-                  a.startsWith("https://") ||
-                  a.startsWith("data:")
-                )
-                  return a;
+                if (a.startsWith("/uploads")) return `${backendBase}${a}`;
+                if (a.startsWith("http://") || a.startsWith("https://") || a.startsWith("data:")) return a;
                 return `/${a}`;
               })();
               return <AvatarImage alt="" src={src} />;
             })()}
             <AvatarFallback className="bg-gradient-to-br from-indigo-500 to-purple-500 text-white">
-              {channel.owner?.username?.[0]?.toUpperCase() || "U"}
+              {(channel.customURL || slug || "U")[0]?.toUpperCase() || "U"}
             </AvatarFallback>
           </Avatar>
           <div className="flex-1">
@@ -247,7 +381,7 @@ export default function ChannelPublicPage() {
             </div>
         <div className="mt-3 flex gap-2">
           <Link
-            href={`/watch?room=${encodeURIComponent(channel._id || slug)}`}
+            href={`/watch?room=${encodeURIComponent(slug)}`}
             className="text-xs px-3 py-1 rounded-md border hover:bg-muted"
           >
             Xem live
@@ -305,18 +439,149 @@ export default function ChannelPublicPage() {
           </Card>
           <Card className="mt-4">
             <CardContent className="p-6 space-y-3">
-              <div className="text-lg font-medium">Lịch phát (UI-only)</div>
-              <div className="grid grid-cols-1 sm:grid-cols-7 gap-2 text-sm">
-                {["T2","T3","T4","T5","T6","T7","CN"].map((d, i) => (
-                  <div key={d} className="p-2 rounded border">
-                    <div className="font-medium mb-2">{d}</div>
-                    <div className="space-y-1">
-                      {Array.from({ length: 2 - (i % 2) }).map((_, k) => (
-                        <div key={k} className="px-2 py-1 rounded bg-muted flex items-center justify-between">
-                          <span>20:{k === 0 ? "00" : "30"}</span>
-                          <Badge variant="outline">LIVE soon</Badge>
+              <div className="text-lg font-medium">Lịch phát</div>
+              {schedLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="p-3 rounded border bg-muted animate-pulse h-16" />
+                  ))}
+                </div>
+              ) : schedules.length === 0 ? (
+                <div className="text-sm text-muted-foreground">Chưa có lịch phát</div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                  {schedules.slice(0, 8).map((s) => (
+                    <div key={s._id} className="px-3 py-2 rounded border flex items-center justify-between">
+                      <div className="min-w-0 mr-2">
+                        <div className="font-medium truncate">{s.title || "Stream"}</div>
+                        <div className="text-xs text-muted-foreground truncate">
+                          {s.scheduledStartTime ? new Date(s.scheduledStartTime).toLocaleString("vi-VN") : ""}
+                        </div>
+                      </div>
+                      <Badge variant={s.status === "live" ? "default" : s.status === "scheduled" ? "secondary" : "outline"}>
+                        {s.status?.toUpperCase?.() || "SCHEDULED"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="mt-4">
+            <CardContent className="p-6 space-y-3">
+              <div className="text-lg font-medium">Bài viết</div>
+              <div className="space-y-2">
+                <Textarea
+                  value={postText}
+                  onChange={(e) => setPostText(e.target.value)}
+                  placeholder="Chia sẻ điều gì đó..."
+                />
+              <div className="flex items-center gap-2">
+                <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={onSelectImages} />
+                <Button type="button" variant="outline" className="h-8" onClick={() => fileRef.current?.click()}>
+                  <ImagePlus className="size-4 mr-1" />Ảnh
+                </Button>
+                <input ref={videoRef} type="file" accept="video/*" multiple className="hidden" onChange={onSelectVideos} />
+                <Button type="button" variant="outline" className="h-8" onClick={() => videoRef.current?.click()}>
+                  <ImagePlus className="size-4 mr-1" />Video
+                </Button>
+                <Button
+                  type="button"
+                  className="h-8"
+                  onClick={submitPost}
+                  disabled={!postText.trim() && imageFiles.length === 0 && videoFiles.length === 0}
+                >
+                  <Send className="size-4 mr-1" />Đăng
+                </Button>
+              </div>
+              {imagePreviews.length ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {imagePreviews.map((src, i) => (
+                    <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "4/3" }}>
+                      <img src={src} alt="preview" className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {videoPreviews.length ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {videoPreviews.map((src, i) => (
+                    <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "16/9" }}>
+                      <video src={src} controls className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div className="space-y-3">
+              {posts.map((p) => (
+                <div key={p.id} className="rounded border p-3 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Avatar className="size-8">
+                        {p.author.avatar ? <AvatarImage alt="" src={p.author.avatar} /> : null}
+                        <AvatarFallback>{p.author.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="text-sm font-medium">{p.author.username}</div>
+                      <div className="text-xs text-muted-foreground ml-auto">{new Date(p.createdAt).toLocaleString("vi-VN")}</div>
+                    </div>
+                    <div className="text-sm whitespace-pre-wrap">{p.content}</div>
+                    {p.images.length ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        {p.images.map((src, i) => (
+                          <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "4/3" }}>
+                            <img src={src} alt="post" className="w-full h-full object-cover" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {p.videos.length ? (
+                      <div className="grid grid-cols-1 gap-2">
+                        {p.videos.map((src, i) => (
+                          <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "16/9" }}>
+                            <video src={src} controls className="w-full h-full object-cover" />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="px-2 py-1 rounded bg-muted">{p.likes} lượt thích</span>
+                      <span className="px-2 py-1 rounded bg-muted">{p.comments.length} bình luận</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button type="button" variant="outline" className="h-8" onClick={() => toggleLike(p.id)}>
+                        <ThumbsUp className="size-4 mr-1" />{p.liked ? "Bỏ thích" : "Thích"}
+                      </Button>
+                      <Button type="button" variant="outline" className="h-8">
+                        <MessageCircle className="size-4 mr-1" />Bình luận
+                      </Button>
+                      <Button type="button" variant="outline" className="h-8">
+                        <Share2 className="size-4 mr-1" />Chia sẻ
+                      </Button>
+                    </div>
+                    <div className="space-y-2">
+                      {p.comments.map((c) => (
+                        <div key={c.id} className="flex items-start gap-2">
+                          <Avatar className="size-6">
+                            {c.user.avatar ? <AvatarImage alt="" src={c.user.avatar} /> : null}
+                            <AvatarFallback>{c.user.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1">
+                            <div className="text-xs font-medium">{c.user.username}</div>
+                            <div className="text-xs text-muted-foreground">{new Date(c.createdAt).toLocaleString("vi-VN")}</div>
+                            <div className="text-sm">{c.text}</div>
+                          </div>
                         </div>
                       ))}
+                      <div className="grid grid-cols-[1fr_auto] gap-2">
+                        <Input
+                          value={commentTexts[p.id] || ""}
+                          onChange={(e) => setCommentTexts((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                          placeholder="Viết bình luận"
+                        />
+                        <Button type="button" variant="outline" className="h-8" onClick={() => submitComment(p.id)}>
+                          Gửi
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
