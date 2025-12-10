@@ -1,48 +1,39 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
+import api from '@/lib/api';
 
 type Tx = { id: string; type: 'topup' | 'donate' | 'subscription'; amount: number; note?: string; date: number };
 
 const fmt = (n: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(n);
 
 export default function WalletPage() {
-  const [balance, setBalance] = useState<number>(() => {
-    try {
-      return Number(typeof window !== 'undefined' ? localStorage.getItem('app_wallet_balance') || '0' : '0');
-    } catch {
-      return 0;
-    }
-  });
-  const [history, setHistory] = useState<Tx[]>(() => {
-    try {
-      return JSON.parse(typeof window !== 'undefined' ? localStorage.getItem('app_wallet_tx') || '[]' : '[]') as Tx[];
-    } catch {
-      return [];
-    }
-  });
+  const [balance, setBalance] = useState<number>(0);
+  const [history, setHistory] = useState<Tx[]>([]);
   const [custom, setCustom] = useState('');
   const presets = useMemo(() => [50000, 100000, 200000, 500000, 1000000], []);
 
   
 
-  const topup = (amount: number, note?: string) => {
-    const b = balance + amount;
-    const tx: Tx = { id: crypto.randomUUID(), type: 'topup', amount, note, date: new Date().getTime() };
-    const h = [tx, ...history].slice(0, 50);
-    setBalance(b);
-    setHistory(h);
-    try {
-      localStorage.setItem('app_wallet_balance', String(b));
-      localStorage.setItem('app_wallet_tx', JSON.stringify(h));
-    } catch {}
-    toast.success('Đã nạp ' + fmt(amount));
+  const topup = (_amount: number, _note?: string) => {
+    toast.error('Chưa hỗ trợ nạp ví');
   };
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const w = await api.get('/wallet/me');
+        const data = w.data?.data ?? w.data;
+        const b = Number(data?.balance ?? 0);
+        setBalance(isNaN(b) ? 0 : b);
+      } catch {}
+    })();
+  }, []);
 
   return (
     <div className="p-4">
@@ -57,16 +48,16 @@ export default function WalletPage() {
             <div className="text-2xl font-semibold mb-3">{fmt(balance)}</div>
             <div className="mb-3 flex flex-wrap gap-2">
               {presets.map((v) => (
-                <Button key={v} type="button" variant="outline" className="h-9" onClick={() => topup(v)}>
+                <Button key={v} type="button" variant="outline" className="h-9" onClick={() => topup(v)} disabled>
                   Nạp {fmt(v)}
                 </Button>
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Nhập số tiền" />
-              <Button type="button" onClick={() => { const n = Number(custom || '0'); if (n > 0) topup(n); else toast.error('Số tiền không hợp lệ'); }}>Nạp</Button>
+              <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Nhập số tiền" disabled />
+              <Button type="button" onClick={() => toast.error('Chưa hỗ trợ nạp ví')} disabled>Nạp</Button>
             </div>
-            <div className="mt-3 text-sm text-muted-foreground">Sử dụng số dư cho Donate và Subscription, không qua ngân hàng.</div>
+            <div className="mt-3 text-sm text-muted-foreground">Sử dụng số dư cho Donate và Subscription; nạp ví sẽ bổ sung sau.</div>
           </CardContent>
         </Card>
 

@@ -1,8 +1,15 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,7 +17,16 @@ import Hls from "hls.js";
 import ChatBox from "@/components/ChatBox";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Heart, Share2, Users, BarChart3, CircleDollarSign, Star, Coffee, Crown } from "lucide-react";
+import {
+  Heart,
+  Share2,
+  Users,
+  BarChart3,
+  CircleDollarSign,
+  Star,
+  Coffee,
+  Crown,
+} from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useSocket } from "@/hooks/useSocket";
@@ -26,11 +42,15 @@ function WatchContent() {
     return s;
   };
   const initialUrl = normalizeHlsUrl(
-    search.get("url") || "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+    search.get("url") ||
+      (process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+        ? "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+        : "")
   );
-  const initialRoom = search.get("room") || "demo-room";
+  const initialRoom = search.get("room") || "";
   const [url, setUrl] = useState(initialUrl);
   const [room] = useState(initialRoom);
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [theater, setTheater] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -52,7 +72,9 @@ function WatchContent() {
   const [shareMode, setShareMode] = useState<"link" | "embed">("link");
   const [provider, setProvider] = useState<"video" | "youtube">("video");
   type HlsLevelInfo = { height?: number; bitrate?: number; name?: string };
-  const [levels, setLevels] = useState<Array<{ index: number; height?: number; bitrate?: number; name?: string }>>([]);
+  const [levels, setLevels] = useState<
+    Array<{ index: number; height?: number; bitrate?: number; name?: string }>
+  >([]);
   const [level, setLevel] = useState<number | "auto">("auto");
   const [volume, setVolume] = useState(1);
   const [mini, setMini] = useState(false);
@@ -65,30 +87,52 @@ function WatchContent() {
   const [donateConfirm, setDonateConfirm] = useState(false);
   const [wallet, setWallet] = useState<number>(() => {
     try {
-      return Number(typeof window !== "undefined" ? localStorage.getItem("app_wallet_balance") || "0" : "0");
+      return Number(
+        typeof window !== "undefined"
+          ? localStorage.getItem("app_wallet_balance") || "0"
+          : "0"
+      );
     } catch {
       return 0;
     }
   });
-  type Tx = { id: string; type: "topup" | "donate" | "subscription"; amount: number; note?: string; date: number };
-  type ActiveSub = { planId: string; planName: string; amount: number; start: number; expires: number; autoRenew: boolean };
+  type Tx = {
+    id: string;
+    type: "topup" | "donate" | "subscription";
+    amount: number;
+    note?: string;
+    date: number;
+  };
+  type ActiveSub = {
+    planId: string;
+    planName: string;
+    amount: number;
+    start: number;
+    expires: number;
+    autoRenew: boolean;
+  };
   type SubsMap = Record<string, ActiveSub>;
   const [subs, setSubs] = useState<SubsMap>(() => {
     try {
-      const s = typeof window !== "undefined" ? localStorage.getItem("app_channel_subs") : null;
+      const s =
+        typeof window !== "undefined"
+          ? localStorage.getItem("app_channel_subs")
+          : null;
       return s ? (JSON.parse(s) as SubsMap) : {};
     } catch {
       return {};
     }
   });
+  const [channelId, setChannelId] = useState<string | null>(null);
   const [subOpen, setSubOpen] = useState(false);
-  const plans = useMemo(() => (
-    [
+  const plans = useMemo(
+    () => [
       { id: "basic", name: "Basic", amount: 30000, durationDays: 30 },
       { id: "standard", name: "Standard", amount: 70000, durationDays: 30 },
       { id: "premium", name: "Premium", amount: 150000, durationDays: 30 },
-    ]
-  ), []);
+    ],
+    []
+  );
   const [selectedPlan, setSelectedPlan] = useState<string>("standard");
   const [voucher, setVoucher] = useState("");
   const [subConfirm, setSubConfirm] = useState(false);
@@ -96,6 +140,7 @@ function WatchContent() {
   const hlsRef = useRef<Hls | null>(null);
   const retriesRef = useRef(0);
   const playerRef = useRef<HTMLDivElement>(null);
+  const [currentStreamId, setCurrentStreamId] = useState<string | null>(null);
   const shareLink = useMemo(() => {
     return `/watch?url=${encodeURIComponent(url)}&room=${encodeURIComponent(
       room
@@ -127,7 +172,9 @@ function WatchContent() {
 
   const youtubeEmbedUrl = useMemo(() => {
     const id = parseYouTubeId(url);
-    return id ? `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1` : "";
+    return id
+      ? `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1`
+      : "";
   }, [url, parseYouTubeId]);
 
   const play = useCallback(async () => {
@@ -137,7 +184,9 @@ function WatchContent() {
       const ytId = parseYouTubeId(src);
       if (ytId) {
         setProvider("youtube");
-        try { hlsRef.current?.destroy(); } catch {}
+        try {
+          hlsRef.current?.destroy();
+        } catch {}
         hlsRef.current = null;
         return;
       }
@@ -154,7 +203,12 @@ function WatchContent() {
           try {
             const lvls = (hls.levels || []).map((l, i) => {
               const info = l as unknown as HlsLevelInfo;
-              return { index: i, height: info.height, bitrate: info.bitrate, name: info.name };
+              return {
+                index: i,
+                height: info.height,
+                bitrate: info.bitrate,
+                name: info.name,
+              };
             });
             setLevels(lvls);
             setLevel("auto");
@@ -216,24 +270,47 @@ function WatchContent() {
   }, [play]);
 
   useEffect(() => {
+    if (!room) {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
+      (async () => {
+        try {
+          const ch = await api.get("/channels/me");
+          const c = ch.data?.data ?? ch.data;
+          const cu = String(c?.customURL || "").trim();
+          if (cu) router.replace(`/watch?room=${encodeURIComponent(cu)}`);
+        } catch {}
+      })();
+    }
     setFollowers(Math.floor(100 + Math.random() * 200));
     setLikes(Math.floor(10 + Math.random() * 50));
     setLiveStart(Date.now());
+  }, [room, router]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const w = await api.get("/wallet/me");
+        const data = w.data?.data ?? w.data;
+        const b = Number(data?.balance ?? 0);
+        setWallet(isNaN(b) ? 0 : b);
+      } catch {}
+    })();
   }, []);
 
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
-    if (!room) return;
-    const isObjectId = /^[0-9a-fA-F]{24}$/.test(room);
-    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true" && !isObjectId) return;
+    if (!currentStreamId) return;
     socket.connect();
-    socket.emit("join_stream", { streamId: room });
+    socket.emit("join_stream", { streamId: currentStreamId });
     const onViewer = (data: {
       streamId: string;
       current: number;
       peak?: number;
     }) => {
-      if (data?.streamId === room && typeof data.current === "number")
+      if (
+        data?.streamId === currentStreamId &&
+        typeof data.current === "number"
+      )
         setViewers(data.current);
     };
     socket.on("viewer_count", onViewer);
@@ -241,7 +318,7 @@ function WatchContent() {
       socket.emit("leave_stream");
       socket.off("viewer_count", onViewer);
     };
-  }, [room, socket]);
+  }, [currentStreamId, socket]);
 
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") return;
@@ -251,7 +328,7 @@ function WatchContent() {
       }, 3000);
       return () => clearInterval(id);
     }
-  }, [room]);
+  }, [room, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -267,6 +344,11 @@ function WatchContent() {
           if (s?.title && !cancelled) setTitle(s.title);
           if (Array.isArray(s?.tags) && !cancelled) setTags(s.tags);
           if (s?.category && !cancelled) setCategory(s.category);
+          try {
+            const cid = s?.channel?._id || s?.channel || null;
+            if (!cancelled) setChannelId(cid || null);
+            if (!cancelled) setCurrentStreamId(String(s?._id || room));
+          } catch {}
         } else {
           try {
             const chRes = await api.get(`/channels/@${room}`);
@@ -275,10 +357,19 @@ function WatchContent() {
             if (chId) {
               const stRes = await api.get(`/streams/channel/${chId}`);
               const s = stRes.data?.data || stRes.data;
-              if (s?.playbackUrl && !cancelled) setUrl(s.playbackUrl);
-              if (s?.title && !cancelled) setTitle(s.title);
-              if (Array.isArray(s?.tags) && !cancelled) setTags(s.tags || []);
-              if (s?.category && !cancelled) setCategory(s.category);
+              if (s && s.playbackUrl) {
+                if (!cancelled) setUrl(s.playbackUrl);
+                if (!cancelled && s.title) setTitle(s.title);
+                if (!cancelled && Array.isArray(s.tags)) setTags(s.tags || []);
+                if (!cancelled && s.category) setCategory(s.category);
+                if (!cancelled) setChannelId(chId);
+                if (!cancelled) setCurrentStreamId(String(s._id || ""));
+              } else {
+                if (!cancelled) {
+                  toast.error("Kênh của bạn chưa live");
+                  router.push("/dashboard/go-live");
+                }
+              }
             }
           } catch {}
         }
@@ -287,7 +378,7 @@ function WatchContent() {
     return () => {
       cancelled = true;
     };
-  }, [room]);
+  }, [room, router]);
 
   useEffect(() => {
     if (!statsOpen) return;
@@ -465,13 +556,31 @@ function WatchContent() {
               </div>
               <div
                 ref={playerRef}
-                className={`${mini ? "fixed bottom-3 right-3 w-[320px] h-[180px] z-40" : "w-full"} ${playerTheme === "dark" ? "bg-black" : "bg-gray-100"} rounded-md overflow-hidden`}
+                className={`${
+                  mini
+                    ? "fixed bottom-3 right-3 w-[320px] h-[180px] z-40"
+                    : "w-full"
+                } ${
+                  playerTheme === "dark" ? "bg-black" : "bg-gray-100"
+                } rounded-md overflow-hidden`}
                 style={mini ? undefined : { aspectRatio: "16/9" }}
               >
                 {provider === "youtube" && youtubeEmbedUrl ? (
-                  <iframe src={youtubeEmbedUrl} title="YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen className="w-full h-full border-0" />
+                  <iframe
+                    src={youtubeEmbedUrl}
+                    title="YouTube"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
                 ) : (
-                  <video ref={videoRef} controls playsInline className="w-full h-full" preload="auto" />
+                  <video
+                    ref={videoRef}
+                    controls
+                    playsInline
+                    className="w-full h-full"
+                    preload="auto"
+                  />
                 )}
               </div>
               <div
@@ -541,7 +650,12 @@ function WatchContent() {
                   <CircleDollarSign className="size-4 mr-1" />
                   Donate
                 </Button>
-                <Button type="button" variant="outline" className="h-8" onClick={() => setSubOpen((v) => !v)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setSubOpen((v) => !v)}
+                >
                   <Star className="size-4 mr-1" />
                   Subscribe
                 </Button>
@@ -589,7 +703,10 @@ function WatchContent() {
                     <option value="auto">Auto</option>
                     {levels.map((l) => (
                       <option key={l.index} value={l.index}>
-                        {l.name || `${l.height || ""}p`} {l.bitrate ? `(${Math.round((l.bitrate || 0) / 1000)} kbps)` : ""}
+                        {l.name || `${l.height || ""}p`}{" "}
+                        {l.bitrate
+                          ? `(${Math.round((l.bitrate || 0) / 1000)} kbps)`
+                          : ""}
                       </option>
                     ))}
                   </select>
@@ -619,8 +736,12 @@ function WatchContent() {
                       if (document.pictureInPictureElement) {
                         await document.exitPictureInPicture?.();
                       } else {
-                        const el = videoRef.current as HTMLVideoElement & { requestPictureInPicture?: () => Promise<unknown> };
-                        try { await el.requestPictureInPicture?.(); } catch {}
+                        const el = videoRef.current as HTMLVideoElement & {
+                          requestPictureInPicture?: () => Promise<unknown>;
+                        };
+                        try {
+                          await el.requestPictureInPicture?.();
+                        } catch {}
                       }
                     }}
                   >
@@ -639,7 +760,9 @@ function WatchContent() {
                   type="button"
                   variant="outline"
                   className="h-8"
-                  onClick={() => setPlayerTheme((t) => (t === "dark" ? "light" : "dark"))}
+                  onClick={() =>
+                    setPlayerTheme((t) => (t === "dark" ? "light" : "dark"))
+                  }
                 >
                   Theme: {playerTheme}
                 </Button>
@@ -648,68 +771,175 @@ function WatchContent() {
                 <div className="mt-2 p-3 rounded-md border bg-popover text-sm space-y-2 max-w-xl">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">Donate cho @{room}</span>
-                    <span className="ml-auto">Số dư: {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(wallet)}</span>
+                    <span className="ml-auto">
+                      Số dư:{" "}
+                      {new Intl.NumberFormat("vi-VN", {
+                        style: "currency",
+                        currency: "VND",
+                      }).format(wallet)}
+                    </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 10000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(10000)}>
+                    <button
+                      type="button"
+                      className={`h-8 px-3 rounded-md border ${
+                        donateAmount === 10000
+                          ? "bg-foreground text-background"
+                          : "bg-background"
+                      }`}
+                      onClick={() => setDonateAmount(10000)}
+                    >
                       <Coffee className="size-4 mr-1 inline" /> 10.000đ
                     </button>
-                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 20000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(20000)}>
+                    <button
+                      type="button"
+                      className={`h-8 px-3 rounded-md border ${
+                        donateAmount === 20000
+                          ? "bg-foreground text-background"
+                          : "bg-background"
+                      }`}
+                      onClick={() => setDonateAmount(20000)}
+                    >
                       <Heart className="size-4 mr-1 inline" /> 20.000đ
                     </button>
-                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 50000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(50000)}>
+                    <button
+                      type="button"
+                      className={`h-8 px-3 rounded-md border ${
+                        donateAmount === 50000
+                          ? "bg-foreground text-background"
+                          : "bg-background"
+                      }`}
+                      onClick={() => setDonateAmount(50000)}
+                    >
                       <Star className="size-4 mr-1 inline" /> 50.000đ
                     </button>
-                    <button type="button" className={`h-8 px-3 rounded-md border ${donateAmount === 100000 ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setDonateAmount(100000)}>
+                    <button
+                      type="button"
+                      className={`h-8 px-3 rounded-md border ${
+                        donateAmount === 100000
+                          ? "bg-foreground text-background"
+                          : "bg-background"
+                      }`}
+                      onClick={() => setDonateAmount(100000)}
+                    >
                       <Crown className="size-4 mr-1 inline" /> 100.000đ
                     </button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-                    <Input value={String(donateAmount)} onChange={(e) => setDonateAmount(Number(e.target.value || "0"))} placeholder="Số tiền" />
+                    <Input
+                      value={String(donateAmount)}
+                      onChange={(e) =>
+                        setDonateAmount(Number(e.target.value || "0"))
+                      }
+                      placeholder="Số tiền"
+                    />
                     <label className="flex items-center gap-2 px-2">
-                      <input type="checkbox" checked={donateAnon} onChange={() => setDonateAnon((v) => !v)} /> Ẩn danh
+                      <input
+                        type="checkbox"
+                        checked={donateAnon}
+                        onChange={() => setDonateAnon((v) => !v)}
+                      />{" "}
+                      Ẩn danh
                     </label>
                   </div>
-                  <Input value={donateNote} onChange={(e) => setDonateNote(e.target.value)} placeholder="Lời nhắn" />
+                  <Input
+                    value={donateNote}
+                    onChange={(e) => setDonateNote(e.target.value)}
+                    placeholder="Lời nhắn"
+                  />
                   <div className="flex items-center gap-2">
                     <Button
                       type="button"
                       onClick={() => {
                         const amt = donateAmount;
-                        if (amt <= 0) { toast.error("Số tiền không hợp lệ"); return; }
-                        if (wallet < amt) { toast.error("Số dư không đủ"); return; }
+                        if (amt <= 0) {
+                          toast.error("Số tiền không hợp lệ");
+                          return;
+                        }
+                        if (wallet < amt) {
+                          toast.error("Số dư không đủ");
+                          return;
+                        }
                         setDonateConfirm(true);
                       }}
                     >
                       Xác nhận
                     </Button>
-                    <Link href="/wallet" className="text-xs px-3 py-2 rounded-md border hover:bg-muted">Nạp thêm</Link>
-                    <Button type="button" variant="outline" onClick={() => { setDonateOpen(false); setDonateConfirm(false); }} className="h-8">Đóng</Button>
+                    <Link
+                      href="/wallet"
+                      className="text-xs px-3 py-2 rounded-md border hover:bg-muted"
+                    >
+                      Nạp thêm
+                    </Link>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setDonateOpen(false);
+                        setDonateConfirm(false);
+                      }}
+                      className="h-8"
+                    >
+                      Đóng
+                    </Button>
                   </div>
                   {donateConfirm ? (
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="text-xs text-muted-foreground">Bạn có chắc chắn?</span>
+                      <span className="text-xs text-muted-foreground">
+                        Bạn có chắc chắn?
+                      </span>
                       <Button
                         type="button"
                         onClick={() => {
-                          const amt = donateAmount;
-                          const b = wallet - amt;
-                          const tx = { id: crypto.randomUUID(), type: "donate", amount: amt, note: `To: ${room}${donateAnon ? " (ẩn danh)" : ""}${donateNote ? " - " + donateNote : ""}`, date: new Date().getTime() };
-                          try {
-                            const h = JSON.parse(localStorage.getItem("app_wallet_tx") || "[]");
-                            const nx = [tx, ...h].slice(0, 50);
-                            localStorage.setItem("app_wallet_tx", JSON.stringify(nx));
-                            localStorage.setItem("app_wallet_balance", String(b));
-                          } catch {}
-                          setWallet(b);
-                          setDonateConfirm(false);
-                          setDonateOpen(false);
-                          toast.success("Đã donate " + new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amt));
+                          (async () => {
+                            try {
+                              const amt = donateAmount;
+                              if (!channelId) {
+                                toast.error("Không xác định được kênh");
+                                return;
+                              }
+                              const payload = {
+                                channelId,
+                                amount: amt,
+                                note: donateNote || "",
+                                anonymous: donateAnon,
+                              };
+                              const res = await api.post(
+                                "/wallet/donate",
+                                payload
+                              );
+                              const data = res.data?.data ?? res.data;
+                              const b = Number(data?.balance ?? wallet);
+                              setWallet(isNaN(b) ? wallet : b);
+                              setDonateConfirm(false);
+                              setDonateOpen(false);
+                              toast.success(
+                                "Đã donate " +
+                                  new Intl.NumberFormat("vi-VN", {
+                                    style: "currency",
+                                    currency: "VND",
+                                  }).format(amt)
+                              );
+                            } catch (err) {
+                              const resp = (
+                                err as {
+                                  response?: { data?: { message?: string } };
+                                }
+                              ).response?.data;
+                              toast.error(resp?.message || "Donate thất bại");
+                            }
+                          })();
                         }}
                       >
                         Đồng ý
                       </Button>
-                      <Button type="button" variant="outline" onClick={() => setDonateConfirm(false)}>Hủy</Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setDonateConfirm(false)}
+                      >
+                        Hủy
+                      </Button>
                     </div>
                   ) : null}
                 </div>
@@ -718,18 +948,47 @@ function WatchContent() {
                 <div className="mt-2 p-3 rounded-md border bg-popover text-sm space-y-2 max-w-xl">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">Subscribe kênh @{room}</span>
-                    <span className="ml-auto">Số dư: {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(wallet)}</span>
+                    <span className="ml-auto">
+                      Số dư:{" "}
+                      {new Intl.NumberFormat("vi-VN", {
+                        style: "currency",
+                        currency: "VND",
+                      }).format(wallet)}
+                    </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {plans.map((p) => (
-                      <button key={p.id} type="button" className={`h-8 px-3 rounded-md border ${selectedPlan === p.id ? "bg-foreground text-background" : "bg-background"}`} onClick={() => setSelectedPlan(p.id)}>
-                        {p.name} · {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(p.amount)} · {p.durationDays} ngày
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`h-8 px-3 rounded-md border ${
+                          selectedPlan === p.id
+                            ? "bg-foreground text-background"
+                            : "bg-background"
+                        }`}
+                        onClick={() => setSelectedPlan(p.id)}
+                      >
+                        {p.name} ·{" "}
+                        {new Intl.NumberFormat("vi-VN", {
+                          style: "currency",
+                          currency: "VND",
+                        }).format(p.amount)}{" "}
+                        · {p.durationDays} ngày
                       </button>
                     ))}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-                    <Input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="Mã giảm giá (ví dụ: GIAM10)" />
-                    <Badge variant="secondary" className="h-8 px-2 flex items-center">Tùy chọn</Badge>
+                    <Input
+                      value={voucher}
+                      onChange={(e) => setVoucher(e.target.value)}
+                      placeholder="Mã giảm giá (ví dụ: GIAM10)"
+                    />
+                    <Badge
+                      variant="secondary"
+                      className="h-8 px-2 flex items-center"
+                    >
+                      Tùy chọn
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-2">
                     <Button
@@ -738,49 +997,130 @@ function WatchContent() {
                         const plan = plans.find((p) => p.id === selectedPlan);
                         if (!plan) return;
                         let amt = plan.amount;
-                        if (voucher.trim().toUpperCase() === "GIAM10") amt = Math.round(amt * 0.9);
-                        if (amt <= 0) { toast.error("Số tiền không hợp lệ"); return; }
-                        if (wallet < amt) { toast.error("Số dư không đủ"); return; }
+                        if (voucher.trim().toUpperCase() === "GIAM10")
+                          amt = Math.round(amt * 0.9);
+                        if (amt <= 0) {
+                          toast.error("Số tiền không hợp lệ");
+                          return;
+                        }
+                        if (wallet < amt) {
+                          toast.error("Số dư không đủ");
+                          return;
+                        }
                         setSubConfirm(true);
                       }}
                     >
                       Xác nhận đăng ký
                     </Button>
-                    <Button type="button" variant="outline" onClick={() => { setSubOpen(false); setSubConfirm(false); }} className="h-8">Đóng</Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setSubOpen(false);
+                        setSubConfirm(false);
+                      }}
+                      className="h-8"
+                    >
+                      Đóng
+                    </Button>
                   </div>
                   {subConfirm ? (
                     <div className="flex items-center gap-2 mt-2">
-                      <span className="text-xs text-muted-foreground">Bạn có chắc chắn?</span>
+                      <span className="text-xs text-muted-foreground">
+                        Bạn có chắc chắn?
+                      </span>
                       <Button
                         type="button"
                         onClick={() => {
-                          const plan = plans.find((p) => p.id === selectedPlan);
-                          if (!plan) return;
-                          let amt = plan.amount;
-                          if (voucher.trim().toUpperCase() === "GIAM10") amt = Math.round(amt * 0.9);
-                          const b = wallet - amt;
-                          const now = new Date().getTime();
-                          const expires = now + plan.durationDays * 24 * 60 * 60 * 1000;
-                          const sub: ActiveSub = { planId: plan.id, planName: plan.name, amount: amt, start: now, expires, autoRenew: false };
-                          try {
-                            const h = JSON.parse(localStorage.getItem("app_wallet_tx") || "[]") as Tx[];
-                            const tx: Tx = { id: crypto.randomUUID(), type: "subscription", amount: amt, note: `Plan: ${plan.name} · Channel: ${room}` , date: now };
-                            const nx = [tx, ...h].slice(0, 50);
-                            localStorage.setItem("app_wallet_tx", JSON.stringify(nx));
-                            localStorage.setItem("app_wallet_balance", String(b));
-                            const ns: SubsMap = { ...subs, [room]: sub };
-                            localStorage.setItem("app_channel_subs", JSON.stringify(ns));
-                          } catch {}
-                          setWallet(b);
-                          setSubs((prev) => ({ ...prev, [room]: sub }));
-                          setSubConfirm(false);
-                          setSubOpen(false);
-                          toast.success("Đã đăng ký gói " + plan.name + " cho @" + room + " với " + new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amt));
+                          (async () => {
+                            try {
+                              const plan = plans.find(
+                                (p) => p.id === selectedPlan
+                              );
+                              if (!plan) return;
+                              if (!channelId) {
+                                toast.error("Không xác định được kênh");
+                                return;
+                              }
+                              let amt = plan.amount;
+                              if (voucher.trim().toUpperCase() === "GIAM10")
+                                amt = Math.round(amt * 0.9);
+                              const payload = {
+                                channelId,
+                                planId: plan.id,
+                                planName: plan.name,
+                                amount: amt,
+                                durationDays: plan.durationDays,
+                              };
+                              const res = await api.post(
+                                "/wallet/subscribe",
+                                payload
+                              );
+                              const data = res.data?.data ?? res.data;
+                              const b = Number(data?.balance ?? wallet);
+                              setWallet(isNaN(b) ? wallet : b);
+                              const sub = data?.subscription as {
+                                planId?: string;
+                                planName?: string;
+                                amount?: number;
+                                start?: string | number;
+                                expires?: string | number;
+                                autoRenew?: boolean;
+                              };
+                              if (sub) {
+                                const s: ActiveSub = {
+                                  planId: String(sub.planId || plan.id),
+                                  planName: String(sub.planName || plan.name),
+                                  amount: Number(sub.amount || amt),
+                                  start:
+                                    typeof sub.start === "number"
+                                      ? sub.start
+                                      : new Date(
+                                          sub.start || Date.now()
+                                        ).getTime(),
+                                  expires:
+                                    typeof sub.expires === "number"
+                                      ? sub.expires
+                                      : new Date(
+                                          sub.expires || Date.now()
+                                        ).getTime(),
+                                  autoRenew: Boolean(sub.autoRenew),
+                                };
+                                setSubs((prev) => ({ ...prev, [room]: s }));
+                              }
+                              setSubConfirm(false);
+                              setSubOpen(false);
+                              toast.success(
+                                "Đã đăng ký gói " +
+                                  plan.name +
+                                  " cho @" +
+                                  room +
+                                  " với " +
+                                  new Intl.NumberFormat("vi-VN", {
+                                    style: "currency",
+                                    currency: "VND",
+                                  }).format(amt)
+                              );
+                            } catch (err) {
+                              const resp = (
+                                err as {
+                                  response?: { data?: { message?: string } };
+                                }
+                              ).response?.data;
+                              toast.error(resp?.message || "Đăng ký thất bại");
+                            }
+                          })();
                         }}
                       >
                         Đồng ý
                       </Button>
-                      <Button type="button" variant="outline" onClick={() => setSubConfirm(false)}>Hủy</Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setSubConfirm(false)}
+                      >
+                        Hủy
+                      </Button>
                     </div>
                   ) : null}
                 </div>
@@ -829,7 +1169,9 @@ function WatchContent() {
               ) : null}
               {hotkeysOpen ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mt-2">
-                  <div className="px-2 py-1 rounded border">Space: Play/Pause</div>
+                  <div className="px-2 py-1 rounded border">
+                    Space: Play/Pause
+                  </div>
                   <div className="px-2 py-1 rounded border">M: Mute/Unmute</div>
                   <div className="px-2 py-1 rounded border">F: Fullscreen</div>
                   <div className="px-2 py-1 rounded border">P: PiP</div>
@@ -968,7 +1310,13 @@ function WatchContent() {
 
 export default function WatchPage() {
   return (
-    <Suspense fallback={<div className="p-4"><div className="h-48" /></div>}>
+    <Suspense
+      fallback={
+        <div className="p-4">
+          <div className="h-48" />
+        </div>
+      }
+    >
       <WatchContent />
     </Suspense>
   );

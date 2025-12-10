@@ -47,6 +47,7 @@ const followRoutes = require("./routes/follows");
 const streamRoutes = require("./routes/streams");
 const scheduleRoutes = require("./routes/schedules");
 const chatRoutes = require("./routes/chats");
+const walletRoutes = require("./routes/wallet");
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -56,6 +57,7 @@ app.use("/api/follows", followRoutes);
 app.use("/api/streams", streamRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/chats", chatRoutes);
+app.use("/api/wallet", walletRoutes);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
