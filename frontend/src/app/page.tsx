@@ -2,21 +2,16 @@
 
 import { useMemo, useState } from "react";
 import StreamCard from "@/components/StreamCard";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Stream } from "@/types";
 
-const UPCOMING_IMAGES = [
-  "https://images.unsplash.com/photo-1542751371-653f8b61b8e0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
-  "https://images.unsplash.com/photo-1469474968028-56623f02e42e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
-  "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
-  "https://images.unsplash.com/photo-1511512578047-dfb367046420?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
-  "https://images.unsplash.com/photo-1511379938547-c1f6941983b9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
-  "https://images.unsplash.com/photo-1507874457470-272b3c8d8ee2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&h=675&q=80",
-];
+const BASE_TIME = 1736380800000;
 
 export default function Home() {
-  const [loading] = useState(false);
   const demo: Stream[] = [
       {
         id: "live-1",
@@ -101,205 +96,219 @@ export default function Home() {
       },
     ];
   const [streams] = useState<Stream[]>(demo);
-  const [catChip, setCatChip] = useState<string>("all");
- 
-
+  const [showAllStreams, setShowAllStreams] = useState(false);
   const categories = useMemo(() => {
     const set = new Set<string>();
     streams.forEach((s) => set.add(s.category));
-    return ["all", ...Array.from(set)];
+    return Array.from(set);
   }, [streams]);
-  const filtered = useMemo(
-    () => (catChip === "all" ? streams : streams.filter((s) => s.category === catChip)),
-    [streams, catChip]
-  );
-  const recommended = useMemo(() => filtered.slice(0, 6), [filtered]);
-  const gaming = useMemo(
-    () => streams.filter((s) => s.category === "gaming").slice(0, 6),
-    [streams]
-  );
-  const chatting = useMemo(
-    () => streams.filter((s) => s.category === "irl").slice(0, 6),
-    [streams]
-  );
-  const trending = useMemo(
-    () =>
-      filtered
-        .slice()
-        .sort((a, b) => b.viewers - a.viewers)
-        .slice(0, 6),
-    [filtered]
-  );
-  const latest = useMemo(() => streams.slice(0, 6), [streams]);
-        
-        const upcoming = useMemo(
-          () =>
-            Array.from({ length: 6 }).map((_, i) => ({
-              id: `up-${i + 1}`,
-              title: `Sắp phát #${i + 1}`,
-              thumbnail: UPCOMING_IMAGES[i % UPCOMING_IMAGES.length],
-              category: i % 2 === 0 ? "gaming" : "irl",
-              viewers: 0,
-            })),
-          []
-        );
+
+  type Post = {
+    id: string;
+    author: { username: string; avatar?: string };
+    content: string;
+    images: string[];
+    videos: string[];
+    createdAt: number;
+  };
+
+  const postsFollowed = useMemo<Post[]>(() => {
+    return [
+      {
+        id: crypto.randomUUID(),
+        author: { username: "gamervn", avatar: "https://i.pravatar.cc/100?u=gamervn" },
+        content: "Tối nay leo rank lúc 20:00, anh em vào xem nhé!",
+        images: [
+          "https://images.unsplash.com/photo-1542751371-653f8b61b8e0?auto=format&fit=crop&w=800&q=60",
+        ],
+        videos: [],
+        createdAt: BASE_TIME - 3600_000,
+      },
+      {
+        id: crypto.randomUUID(),
+        author: { username: "chilltalk", avatar: "https://i.pravatar.cc/100?u=chilltalk" },
+        content: "Đêm khuya tâm sự nghề streamer",
+        images: [],
+        videos: ["https://www.w3schools.com/html/mov_bbb.mp4"],
+        createdAt: BASE_TIME - 5400_000,
+      },
+      {
+        id: crypto.randomUUID(),
+        author: { username: "lofivn", avatar: "https://i.pravatar.cc/100?u=lofivn" },
+        content: "Playlist Lofi mới cho cuối tuần",
+        images: [
+          "https://images.unsplash.com/photo-1511379938547-c1f6941983b9?auto=format&fit=crop&w=800&q=60",
+        ],
+        videos: [],
+        createdAt: BASE_TIME - 7200_000,
+      },
+    ];
+  }, []);
+
+  const postsAll = useMemo<Post[]>(() => {
+    return [
+      ...postsFollowed,
+      {
+        id: crypto.randomUUID(),
+        author: { username: "buildervn", avatar: "https://i.pravatar.cc/100?u=buildervn" },
+        content: "Map sinh tồn mới, có ai tham gia không?",
+        images: [
+          "https://images.unsplash.com/photo-1551033406-611cf9a28f76?auto=format&fit=crop&w=800&q=60",
+        ],
+        videos: [],
+        createdAt: BASE_TIME - 8200_000,
+      },
+      {
+        id: crypto.randomUUID(),
+        author: { username: "pianovn", avatar: "https://i.pravatar.cc/100?u=pianovn" },
+        content: "Teaser bản cover mới",
+        images: [],
+        videos: ["https://www.w3schools.com/html/mov_bbb.mp4"],
+        createdAt: BASE_TIME - 4600_000,
+      },
+    ];
+  }, [postsFollowed]);
 
   return (
     <div className="p-4">
-      <h1 className="text-xl font-semibold mb-4">Khám phá</h1>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {categories.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`h-8 px-3 rounded-md border ${catChip === c ? "bg-foreground text-background" : "bg-background"}`}
-            onClick={() => setCatChip(c)}
-          >
-            {c.toUpperCase()}
-          </button>
-        ))}
-      </div>
-      {!loading && streams.length === 0 ? (
-        <div className="rounded border border-dashed p-8 text-center">
-          <p className="mb-2 text-sm text-muted-foreground">
-            Hiện chưa có stream đang live.
-          </p>
-          <div className="flex items-center justify-center gap-2">
-            <Link href="/dashboard/go-live" className="inline-block">
-              <span className="inline-flex items-center rounded bg-primary px-3 py-1 text-white">
-                Bắt đầu phát trực tuyến
-              </span>
-            </Link>
-            <Link href="/watch" className="inline-block">
-              <span className="inline-flex items-center rounded border px-3 py-1">
-                Xem thử player
-              </span>
-            </Link>
+      <h1 className="text-xl font-semibold mb-4">Trang chủ</h1>
+
+      <section className="mb-6">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Stream đang live</h2>
+          <Button type="button" variant="outline" className="h-8" onClick={() => setShowAllStreams((v) => !v)}>
+            {showAllStreams ? "Thu gọn" : "Hiển thị tất cả"}
+          </Button>
+        </div>
+        {streams.length === 0 ? (
+          <div className="rounded border border-dashed p-8 text-center">
+            <p className="mb-2 text-sm text-muted-foreground">Chưa có stream</p>
+            <div className="flex items-center justify-center gap-2">
+              <Link href="/dashboard/go-live" className="inline-block">
+                <span className="inline-flex items-center rounded bg-primary px-3 py-1 text-white">Bắt đầu phát trực tuyến</span>
+              </Link>
+              <Link href="/watch" className="inline-block">
+                <span className="inline-flex items-center rounded border px-3 py-1">Xem thử player</span>
+              </Link>
+            </div>
           </div>
-        </div>
-      ) : null}
-      <section className="mb-6">
-        <h2 className="text-lg font-semibold mb-2">Đề xuất</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-48" />
-              ))
-            : recommended.map((stream) => (
-                <Link
-                  key={stream.id}
-                  href={`/watch?${
-                    stream.playbackUrl
-                      ? `url=${encodeURIComponent(stream.playbackUrl)}&`
-                      : ""
-                  }room=${encodeURIComponent(stream.id)}`}
-                  className="block"
-                >
-                  <StreamCard stream={stream} />
-                </Link>
-              ))}
-        </div>
-      </section>
-
-      <section className="mb-6">
-        <h2 className="text-lg font-semibold mb-2">Game</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-48" />
-              ))
-            : gaming.map((stream) => (
-                <Link
-                  key={stream.id}
-                  href={`/watch?${
-                    stream.playbackUrl
-                      ? `url=${encodeURIComponent(stream.playbackUrl)}&`
-                      : ""
-                  }room=${encodeURIComponent(stream.id)}`}
-                  className="block"
-                >
-                  <StreamCard stream={stream} />
-                </Link>
-              ))}
-        </div>
-      </section>
-
-      <section className="mb-6">
-        <h2 className="text-lg font-semibold mb-2">Trò chuyện</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-48" />
-              ))
-            : chatting.map((stream) => (
-                <Link
-                  key={stream.id}
-                  href={`/watch?${
-                    stream.playbackUrl
-                      ? `url=${encodeURIComponent(stream.playbackUrl)}&`
-                      : ""
-                  }room=${encodeURIComponent(stream.id)}`}
-                  className="block"
-                >
-                  <StreamCard stream={stream} />
-                </Link>
-              ))}
-        </div>
-      </section>
-
-      <section className="mb-2">
-        <h2 className="text-lg font-semibold mb-2">Đang thịnh hành</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-48" />
-              ))
-            : trending.map((stream) => (
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {streams.slice(0, showAllStreams ? streams.length : 6).map((stream) => (
               <Link
                 key={stream.id}
-                href={`/watch?${
-                  stream.playbackUrl
-                    ? `url=${encodeURIComponent(stream.playbackUrl)}&`
-                    : ""
-                }room=${encodeURIComponent(stream.id)}`}
+                href={`/watch?${stream.playbackUrl ? `url=${encodeURIComponent(stream.playbackUrl)}&` : ""}room=${encodeURIComponent(stream.id)}`}
                 className="block"
               >
                 <StreamCard stream={stream} />
               </Link>
             ))}
-        </div>
+          </div>
+        )}
       </section>
 
       <section className="mb-6">
-        <h2 className="text-lg font-semibold mb-2">Mới phát</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-48" />
-              ))
-            : latest.map((stream) => (
-                <Link
-                  key={stream.id}
-                  href={`/watch?${
-                    stream.playbackUrl
-                      ? `url=${encodeURIComponent(stream.playbackUrl)}&`
-                      : ""
-                  }room=${encodeURIComponent(stream.id)}`}
-                  className="block"
-                >
-                  <StreamCard stream={stream} />
-                </Link>
-              ))}
-        </div>
+        <h2 className="text-lg font-semibold mb-2">Bài viết từ kênh theo dõi</h2>
+        {postsFollowed.length === 0 ? (
+          <div className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa có bài viết từ kênh bạn theo dõi</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {postsFollowed.map((p) => (
+              <Card key={p.id}>
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Avatar className="size-8">
+                      {p.author.avatar ? <AvatarImage alt="" src={p.author.avatar} /> : null}
+                      <AvatarFallback>{p.author.username.slice(0,1).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="text-sm font-medium">@{p.author.username}</div>
+                    <div className="text-xs text-muted-foreground ml-auto">{new Date(p.createdAt).toLocaleString("vi-VN")}</div>
+                  </div>
+                  <div className="text-sm whitespace-pre-wrap">{p.content}</div>
+                  {p.images.length ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {p.images.map((src, i) => (
+                        <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "4/3" }}>
+                          <img src={src} alt="post" className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {p.videos.length ? (
+                    <div className="grid grid-cols-1 gap-2">
+                      {p.videos.map((src, i) => (
+                        <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "16/9" }}>
+                          <video src={src} controls className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="mb-6">
-        <h2 className="text-lg font-semibold mb-2">Sắp phát</h2>
+        <h2 className="text-lg font-semibold mb-2">Bài viết mới</h2>
+        {postsAll.length === 0 ? (
+          <div className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">Chưa có bài viết</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {postsAll.map((p) => (
+              <Card key={p.id}>
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Avatar className="size-8">
+                      {p.author.avatar ? <AvatarImage alt="" src={p.author.avatar} /> : null}
+                      <AvatarFallback>{p.author.username.slice(0,1).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="text-sm font-medium">@{p.author.username}</div>
+                    <div className="text-xs text-muted-foreground ml-auto">{new Date(p.createdAt).toLocaleString("vi-VN")}</div>
+                  </div>
+                  <div className="text-sm whitespace-pre-wrap">{p.content}</div>
+                  {p.images.length ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {p.images.map((src, i) => (
+                        <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "4/3" }}>
+                          <img src={src} alt="post" className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {p.videos.length ? (
+                    <div className="grid grid-cols-1 gap-2">
+                      {p.videos.map((src, i) => (
+                        <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "16/9" }}>
+                          <video src={src} controls className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-2">Danh mục</h2>
+        <div className="flex flex-wrap gap-2 mb-3">
+          {categories.map((c) => (
+            <Badge key={c} variant="outline">{c.toUpperCase()}</Badge>
+          ))}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {upcoming.map((stream) => (
-            <div key={stream.id} className="block">
+          {streams.slice(0, 6).map((stream) => (
+            <Link
+              key={stream.id}
+              href={`/watch?${stream.playbackUrl ? `url=${encodeURIComponent(stream.playbackUrl)}&` : ""}room=${encodeURIComponent(stream.id)}`}
+              className="block"
+            >
               <StreamCard stream={stream} />
-            </div>
+            </Link>
           ))}
         </div>
       </section>
