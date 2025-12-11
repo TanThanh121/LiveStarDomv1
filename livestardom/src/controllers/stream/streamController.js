@@ -1,4 +1,5 @@
 const Stream = require("../../models/Stream");
+const Channel = require("../../models/Channel");
 const { getCounts, incManual, decManual } = require("../../realtime/viewers");
 
 async function createStream(req, res) {
@@ -7,7 +8,8 @@ async function createStream(req, res) {
     const stream = await Stream.createStream(data);
     const sp = stream.streamPath || "";
     const key = stream.streamKey || sp.split("/").pop();
-    const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
+    const origin = `${req.protocol}://${req.get("host")}`;
+    const playbackUrl = key ? `${origin}/live/${key}.m3u8` : null;
     res.json({ success: true, data: { ...stream.toObject(), playbackUrl } });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -38,7 +40,8 @@ async function getStreamById(req, res) {
     const stream = await Stream.getStreamById(req.params.id);
     const sp = stream.streamPath || "";
     const key = stream.streamKey || sp.split("/").pop();
-    const playbackUrl = key ? `http://localhost:4000/live/${key}.m3u8` : null;
+    const origin = `${req.protocol}://${req.get("host")}`;
+    const playbackUrl = key ? `${origin}/live/${key}.m3u8` : null;
     res.json({ success: true, data: { ...stream.toObject(), playbackUrl } });
   } catch (error) {
     res.status(404).json({ success: false, message: error.message });
@@ -98,6 +101,7 @@ module.exports = {
   getViewersCount,
   increaseViewersREST,
   decreaseViewersREST,
+  armLive,
 };
 
 async function getViewersCount(req, res) {
@@ -126,5 +130,22 @@ async function decreaseViewersREST(req, res) {
     res.json({ success: true, data: { current, peak } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+async function armLive(req, res) {
+  try {
+    const channelId = req.body.channelId || req.params.channelId;
+    if (!channelId) return res.status(400).json({ success: false, message: "Thiếu channelId" });
+    const channel = await Channel.findById(channelId);
+    if (!channel) return res.status(404).json({ success: false, message: "Không tìm thấy channel" });
+    if (String(channel.owner) !== String(req.userId)) return res.status(403).json({ success: false, message: "Không có quyền" });
+    const ttlMinutes = parseInt(process.env.LIVE_ARM_TTL_MIN || "10", 10);
+    const until = new Date(Date.now() + ttlMinutes * 60 * 1000);
+    channel.liveArmedUntil = until;
+    await channel.save();
+    res.json({ success: true, data: { liveArmedUntil: until } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
   }
 }

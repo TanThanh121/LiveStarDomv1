@@ -19,7 +19,7 @@ function startNMS() {
 
   const config = {
     rtmp: {
-      port: 1935,
+      port: 1940,
       chunk_size: 60000,
       gop_cache: true,
       ping: 30,
@@ -67,6 +67,14 @@ function startNMS() {
       });
       if (existingLive) return session.close();
 
+      const armedUntil = channel.liveArmedUntil
+        ? new Date(channel.liveArmedUntil).getTime()
+        : 0;
+      const now = Date.now();
+      if (!armedUntil || armedUntil < now) {
+        return session.close();
+      }
+
       const data = {
         title: "Live",
         description: "Live",
@@ -78,9 +86,13 @@ function startNMS() {
         streamKey: key,
       };
       await Stream.createStream(data);
+      try {
+        channel.liveArmedUntil = null;
+        await channel.save();
+      } catch {}
       // Spawn ffmpeg manually to generate HLS
       try {
-        const inputUrl = `rtmp://127.0.0.1:1935/live/${key}`;
+        const inputUrl = `rtmp://127.0.0.1:1940/live/${key}`;
         const outFile = path.join(mediaRoot, "live", `${key}.m3u8`);
         const args = [
           "-y",

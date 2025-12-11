@@ -27,13 +27,17 @@ const channelSchema = new mongoose.Schema(
       enum: ["gaming", "irl", "music", "creative", "esports", "other"],
       default: "other",
     },
-    tags: [
+  tags: [
       {
         type: String,
         trim: true,
         maxlength: [20, "Tag không được vượt quá 20 ký tự"],
       },
-    ],
+  ],
+  liveArmedUntil: {
+    type: Date,
+    default: null,
+  },
     followers: {
       type: Number,
       default: 0,

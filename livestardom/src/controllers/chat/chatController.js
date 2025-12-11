@@ -1,5 +1,8 @@
 const Chat = require("../../models/Chat");
 const Stream = require("../../models/Stream");
+const Follow = require("../../models/Follow");
+const rateLimits = new Map();
+const FREE_INTERVAL_MS = 3000;
 
 async function getStreamMessages(req, res) {
   try {
@@ -23,7 +26,28 @@ async function getUserMessages(req, res) {
 
 async function postMessage(req, res) {
   try {
-    const payload = { stream: req.params.id, user: req.userId, message: req.body.message, type: req.body.type, metadata: req.body.metadata };
+    const streamId = req.params.id;
+    const userId = req.userId;
+    const s = await Stream.findById(streamId).select("channel streamer isLive");
+    if (!s) return res.status(404).json({ success: false, message: "Không tìm thấy stream" });
+    const isStreamer = String(s.streamer) === String(userId);
+    const isModerator = req.user?.role === "moderator" || req.user?.role === "admin";
+    let isVip = false;
+    try {
+      isVip = !!(await Follow.checkFollowing(userId, String(s.channel)));
+    } catch (_) {
+      isVip = false;
+    }
+    if (!isVip && !isStreamer && !isModerator) {
+      const key = `${streamId}:${userId}`;
+      const last = rateLimits.get(key) || 0;
+      const now = Date.now();
+      if (now - last < FREE_INTERVAL_MS) {
+        return res.status(429).json({ success: false, message: "Bạn đang gửi quá nhanh" });
+      }
+      rateLimits.set(key, now);
+    }
+    const payload = { stream: streamId, user: userId, message: req.body.message, type: req.body.type, metadata: req.body.metadata };
     const msg = await Chat.createMessage(payload);
     const full = await Chat.findById(msg._id).populate("user", "username avatar");
     const data = {
@@ -33,9 +57,10 @@ async function postMessage(req, res) {
         username: String(full.user?.username || "Khách"),
         avatar: String(full.user?.avatar || ""),
       },
+      isVip: !!(isVip || isStreamer || isModerator),
     };
     const io = req.app.get("io");
-    if (io) io.to(`chat:${req.params.id}`).emit("chat_message", data);
+    if (io) io.to(`chat:${streamId}`).emit("chat_message", data);
     res.status(201).json({ success: true, data });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

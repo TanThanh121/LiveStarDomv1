@@ -48,6 +48,7 @@ const streamRoutes = require("./routes/streams");
 const scheduleRoutes = require("./routes/schedules");
 const chatRoutes = require("./routes/chats");
 const walletRoutes = require("./routes/wallet");
+const postRoutes = require("./routes/posts");
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -58,6 +59,7 @@ app.use("/api/streams", streamRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/chats", chatRoutes);
 app.use("/api/wallet", walletRoutes);
+app.use("/api/posts", postRoutes);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -92,14 +94,18 @@ const PORT = process.env.PORT || 3000;
 const startServer = async () => {
   try {
     await connectDB();
-    try {
-      const { startNMS } = require("./media/nms");
-      startNMS();
-      console.log(
-        "🎬 NodeMediaServer started: RTMP rtmp://localhost:1935/live , HLS http://localhost:4000/live/<key>.m3u8"
-      );
-    } catch (e) {
-      console.log("⚠️ NodeMediaServer not started:", e.message);
+    if (process.env.ENABLE_NMS === "true") {
+      try {
+        const { startNMS } = require("./media/nms");
+        startNMS();
+        console.log(
+          "🎬 NodeMediaServer started: RTMP rtmp://localhost:1935/live , HLS http://localhost:4000/live/<key>.m3u8"
+        );
+      } catch (e) {
+        console.log("⚠️ NodeMediaServer not started:", e.message);
+      }
+    } else {
+      console.log("⏭️ NMS disabled (set ENABLE_NMS=true to enable)");
     }
     const { Server } = require("socket.io");
     const io = new Server(httpServer, { cors: { origin: "*" } });
