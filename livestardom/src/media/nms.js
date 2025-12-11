@@ -26,26 +26,17 @@ function startNMS() {
       ping_timeout: 60,
     },
     http: {
-      port: 8000,
+      port: 8080,
       mediaroot: mediaRoot,
       allow_origin: "*",
     },
-    trans: {
-      ffmpeg: ffmpegPath,
-      tasks: [
-        {
-          app: "live",
-          hls: true,
-          vcodec: "libx264",
-          acodec: "aac",
-          hlsFlags: "[hls_time=2:hls_list_size=6:hls_flags=delete_segments]",
-        },
-      ],
-    },
+    // disable built-in trans tasks; use manual ffmpeg spawn for deterministic output
   };
 
   const nms = new NodeMediaServer(config);
   const ffmpegProcs = new Map();
+  const publishSessions = new Map();
+  nms.__publishSessions = publishSessions;
 
   nms.on("prePublish", async (session) => {
     try {
@@ -67,33 +58,57 @@ function startNMS() {
       });
       if (existingLive) return session.close();
 
-      const armedUntil = channel.liveArmedUntil
-        ? new Date(channel.liveArmedUntil).getTime()
-        : 0;
-      const now = Date.now();
-      if (!armedUntil || armedUntil < now) {
-        return session.close();
+      const requireArm = process.env.REQUIRE_ARM === "true";
+      if (requireArm) {
+        const armedUntil = channel.liveArmedUntil
+          ? new Date(channel.liveArmedUntil).getTime()
+          : 0;
+        const now = Date.now();
+        if (!armedUntil || armedUntil < now) {
+          return session.close();
+        }
       }
 
-      const data = {
-        title: "Live",
-        description: "Live",
+      let pending = await Stream.findOne({
         channel: channel._id,
-        streamer: user._id,
-        category: channel.category || "gaming",
-        tags: channel.tags || [],
-        streamPath: session.streamPath,
+        isLive: false,
         streamKey: key,
-      };
-      await Stream.createStream(data);
+      });
+      if (!pending && requireArm) return session.close();
+      if (pending) {
+        pending.isLive = true;
+        pending.streamPath = session.streamPath;
+        pending.startedAt = new Date();
+        await pending.save();
+        const User = mongoose.model("User");
+        await User.findByIdAndUpdate(user._id, { isLive: true });
+      } else {
+        const data = {
+          title: "Live",
+          description: "Live",
+          channel: channel._id,
+          streamer: user._id,
+          category: channel.category || "gaming",
+          tags: channel.tags || [],
+          streamPath: session.streamPath,
+          streamKey: key,
+        };
+        await Stream.createStream(data);
+      }
       try {
         channel.liveArmedUntil = null;
         await channel.save();
       } catch {}
-      // Spawn ffmpeg manually to generate HLS
+      try {
+        publishSessions.set(String(key), session);
+      } catch {}
+      // manual ffmpeg to generate HLS
       try {
         const inputUrl = `rtmp://127.0.0.1:1940/live/${key}`;
-        const outFile = path.join(mediaRoot, "live", `${key}.m3u8`);
+        const outDir = path.join(mediaRoot, "live", key);
+        if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+        const outFile = path.join(outDir, "index.m3u8");
+        const segTpl = path.join(outDir, "segment_%03d.ts");
         const args = [
           "-y",
           "-i",
@@ -118,6 +133,8 @@ function startNMS() {
           "6",
           "-hls_flags",
           "delete_segments",
+          "-hls_segment_filename",
+          segTpl,
           outFile,
         ];
         const proc = spawn(ffmpegPath, args, { stdio: "ignore" });
@@ -145,6 +162,9 @@ function startNMS() {
       const live = await Stream.findOne({ streamer: user._id, isLive: true });
       if (!live) return;
       await Stream.endStream(live._id, user._id);
+      try {
+        publishSessions.delete(String(key));
+      } catch {}
       const proc = ffmpegProcs.get(key);
       if (proc) {
         try {

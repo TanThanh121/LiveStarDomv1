@@ -191,8 +191,8 @@ export default function GoLive() {
           </Button>
         </div>
         <div className="text-sm">
-          Stream Server:{" "}
-          <span className="font-mono">rtmp://localhost:1935/live</span>
+          Stream Server: {" "}
+          <span className="font-mono">rtmp://localhost:1940/live</span>
         </div>
         <div className="text-sm">
           Stream Key:{" "}

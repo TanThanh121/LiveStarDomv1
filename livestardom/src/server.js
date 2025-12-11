@@ -97,9 +97,10 @@ const startServer = async () => {
     if (process.env.ENABLE_NMS === "true") {
       try {
         const { startNMS } = require("./media/nms");
-        startNMS();
+        const nms = startNMS();
+        app.set("nms", nms);
         console.log(
-          "🎬 NodeMediaServer started: RTMP rtmp://localhost:1935/live , HLS http://localhost:4000/live/<key>.m3u8"
+          "🎬 NodeMediaServer started: RTMP rtmp://localhost:1940/live , HLS http://localhost:4000/live/<key>.m3u8"
         );
       } catch (e) {
         console.log("⚠️ NodeMediaServer not started:", e.message);

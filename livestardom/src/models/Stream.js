@@ -116,14 +116,8 @@ streamSchema.statics.createStream = async function (streamData) {
       throw new Error("Streamer không phải là chủ kênh");
     }
 
-    // Kiểm tra xem channel đã có stream đang live chưa
-    const existingLiveStream = await this.findOne({
-      channel: streamData.channel,
-      isLive: true,
-    });
-    if (existingLiveStream) {
-      throw new Error("Channel đã có stream đang live");
-    }
+    const existingLiveStream = await this.findOne({ channel: streamData.channel, isLive: true });
+    if (existingLiveStream) throw new Error("Channel đã có stream đang live");
 
     // Tạo stream mới
     const stream = new this(streamData);
@@ -136,15 +130,32 @@ streamSchema.statics.createStream = async function (streamData) {
 
     // Lưu stream
     await stream.save();
-
-    // Cập nhật trạng thái isLive của user
-    const User = mongoose.model("User");
-    await User.findByIdAndUpdate(streamData.streamer, { isLive: true });
+    if (stream.isLive) {
+      const User = mongoose.model("User");
+      await User.findByIdAndUpdate(streamData.streamer, { isLive: true });
+    }
 
     return stream;
   } catch (error) {
     throw error;
   }
+};
+
+streamSchema.statics.createPendingStream = async function (streamData) {
+  const Channel = mongoose.model("Channel");
+  const channel = await Channel.findById(streamData.channel);
+  if (!channel) throw new Error("Channel không tồn tại");
+  if (channel.owner.toString() !== streamData.streamer.toString()) throw new Error("Streamer không phải là chủ kênh");
+  const existingLiveStream = await this.findOne({ channel: streamData.channel, isLive: true });
+  if (existingLiveStream) throw new Error("Channel đã có stream đang live");
+  const stream = new this({
+    ...streamData,
+    isLive: false,
+  });
+  const validationError = stream.validateSync();
+  if (validationError) throw validationError;
+  await stream.save();
+  return stream;
 };
 
 // READ - Lấy tất cả stream đang live
