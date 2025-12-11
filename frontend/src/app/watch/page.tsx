@@ -535,13 +535,9 @@ function WatchContent() {
       <div
         className={`mx-auto ${
           theater ? "max-w-6xl" : "max-w-[1280px]"
-        } grid gap-3 ${
-          theater
-            ? "grid-cols-1"
-            : "grid-cols-1 md:grid-cols-[minmax(0,1fr)_340px]"
-        }`}
+        } relative`}
       >
-        <main>
+        <main className={theater ? undefined : "md:pr-[356px]"}>
           <Card>
             <CardContent className="p-4 space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2">
@@ -558,7 +554,7 @@ function WatchContent() {
                 ref={playerRef}
                 className={`${
                   mini
-                    ? "fixed bottom-3 right-3 w-[320px] h-[180px] z-40"
+                    ? "fixed bottom-3 right-3 md:right-[360px] w-[320px] h-[180px] z-40"
                     : "w-full"
                 } ${
                   playerTheme === "dark" ? "bg-black" : "bg-gray-100"
@@ -1268,20 +1264,20 @@ function WatchContent() {
           </Card>
         </main>
 
-        {theater ? null : (
-          <aside>
-            <Card>
-              <CardContent className="p-0">
-                <div className="flex items-center justify-between px-3 py-2 border-b">
-                  <div className="text-sm font-medium">Trò chuyện</div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowChat((v) => !v)}
-                  >
-                    {showChat ? "Ẩn" : "Hiện"}
-                  </Button>
-                </div>
+        <aside className="fixed right-0 top-14 bottom-0 w-[340px] hidden md:block border-l bg-background">
+          <Card className="h-full rounded-none border-0">
+            <CardContent className="p-0 h-full flex flex-col">
+              <div className="flex items-center justify-between px-3 py-2 border-b">
+                <div className="text-sm font-medium">Trò chuyện</div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowChat((v) => !v)}
+                >
+                  {showChat ? "Ẩn" : "Hiện"}
+                </Button>
+              </div>
+              <div className="flex-1 min-h-0">
                 {showChat ? (
                   <ChatBox
                     streamId={room}
@@ -1293,16 +1289,17 @@ function WatchContent() {
                       setFollowers((n) => n + (isFollowing ? -1 : 1));
                     }}
                     onHeart={() => setLikes((l) => l + 1)}
+                    bordered={false}
                   />
                 ) : (
                   <div className="p-3 text-sm text-muted-foreground">
                     Đã ẩn chat
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          </aside>
-        )}
+              </div>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </div>
   );

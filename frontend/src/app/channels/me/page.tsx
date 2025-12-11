@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ChangeEvent } from "react";
 import api from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import Link from "next/link";
 import { useAuthStore } from "@/stores/authStore";
 import { useUserStore } from "@/stores/userStore";
 import { toast } from "sonner";
-import { Users, Eye, UserIcon } from "lucide-react";
+import { Users, Eye, UserIcon, MessageCircle, ThumbsUp, Share2, ImagePlus, Send } from "lucide-react";
 
 type Channel = {
   _id: string;
@@ -35,6 +37,24 @@ export default function MyChannelPage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string>("");
+  type Post = {
+    id: string;
+    author: { username: string; avatar?: string };
+    content: string;
+    images: string[];
+    videos: string[];
+    createdAt: number;
+    likes: number;
+    liked?: boolean;
+    comments: Array<{ id: string; user: { username: string; avatar?: string }; text: string; createdAt: number }>;
+  };
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [postText, setPostText] = useState("");
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const imagePreviews = useMemo(() => imageFiles.map((f) => URL.createObjectURL(f)), [imageFiles]);
+  const [videoFiles, setVideoFiles] = useState<File[]>([]);
+  const videoPreviews = useMemo(() => videoFiles.map((f) => URL.createObjectURL(f)), [videoFiles]);
+  const [commentTexts, setCommentTexts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const run = async () => {
@@ -78,6 +98,84 @@ export default function MyChannelPage() {
     };
     run();
   }, [isAuthed]);
+
+  useEffect(() => {
+    if (!channel || !user) return;
+    const now = Date.now();
+    const demo: Post[] = [
+      {
+        id: crypto.randomUUID(),
+        author: { username: user.username, avatar: user.avatar || undefined },
+        content: "Xin chào mọi người! Đây là bài viết đầu tiên trên kênh.",
+        images: [],
+        videos: [],
+        createdAt: now - 3600 * 1000,
+        likes: 5,
+        liked: false,
+        comments: [
+          { id: crypto.randomUUID(), user: { username: "viewer1" }, text: "Chúc kênh phát triển!", createdAt: now - 3500 * 1000 },
+        ],
+      },
+    ];
+    setPosts(demo);
+  }, [channel, user]);
+
+  const onSelectImages = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 4);
+    setImageFiles(files);
+  };
+  const onSelectVideos = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 2);
+    setVideoFiles(files);
+  };
+  const submitPost = () => {
+    const content = postText.trim();
+    if (!content && imageFiles.length === 0 && videoFiles.length === 0) return;
+    const newPost: Post = {
+      id: crypto.randomUUID(),
+      author: { username: user?.username || "you", avatar: user?.avatar || undefined },
+      content,
+      images: imagePreviews,
+      videos: videoPreviews,
+      createdAt: Date.now(),
+      likes: 0,
+      liked: false,
+      comments: [],
+    };
+    setPosts((prev) => [newPost, ...prev]);
+    setPostText("");
+    setImageFiles([]);
+    setVideoFiles([]);
+  };
+  const toggleLike = (id: string) => {
+    setPosts((prev) => {
+      return prev.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              liked: !p.liked,
+              likes: p.liked ? Math.max(0, p.likes - 1) : p.likes + 1,
+            }
+          : p
+      );
+    });
+  };
+  const submitComment = (id: string) => {
+    const text = (commentTexts[id] || "").trim();
+    if (!text) return;
+    const c = {
+      id: crypto.randomUUID(),
+      user: { username: user?.username || "you", avatar: user?.avatar || undefined },
+      text,
+      createdAt: Date.now(),
+    };
+    setPosts((prev) => {
+      return prev.map((p) =>
+        p.id === id ? { ...p, comments: [...p.comments, c] } : p
+      );
+    });
+    setCommentTexts((prev) => ({ ...prev, [id]: "" }));
+  };
 
   if (!isAuthed) {
     return (
@@ -327,6 +425,96 @@ export default function MyChannelPage() {
             </CardContent>
           </Card>
         </div>
+        <Card className="mt-6">
+          <CardContent className="p-6 space-y-3">
+            <div className="text-lg font-medium">Bài viết</div>
+          <div className="space-y-2">
+            <Textarea value={postText} onChange={(e) => setPostText(e.target.value)} placeholder="Chia sẻ điều gì đó..." />
+            <div className="flex items-center gap-2">
+              <input type="file" multiple accept="image/*" className="hidden" onChange={onSelectImages} id="post-images" />
+              <label htmlFor="post-images">
+                <Button type="button" variant="outline" className="h-8"><ImagePlus className="size-4 mr-1" />Ảnh</Button>
+              </label>
+              <input type="file" multiple accept="video/*" className="hidden" onChange={onSelectVideos} id="post-videos" />
+              <label htmlFor="post-videos">
+                <Button type="button" variant="outline" className="h-8"><ImagePlus className="size-4 mr-1" />Video</Button>
+              </label>
+              <Button type="button" className="h-8" onClick={submitPost} disabled={!postText.trim() && imageFiles.length === 0 && videoFiles.length === 0}><Send className="size-4 mr-1" />Đăng</Button>
+            </div>
+            {imagePreviews.length ? (
+              <div className="grid grid-cols-2 gap-2">
+                {imagePreviews.map((src, i) => (
+                  <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "4/3" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="preview" className="w-full h-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {videoPreviews.length ? (
+              <div className="grid grid-cols-2 gap-2">
+                {videoPreviews.map((src, i) => (
+                  <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "16/9" }}>
+                    <video src={src} controls className="w-full h-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="space-y-3">
+            {posts.map((p) => (
+              <div key={p.id} className="rounded border p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                    <Avatar className="size-8">
+                      {p.author.avatar ? <AvatarImage alt="" src={p.author.avatar} /> : null}
+                      <AvatarFallback>{p.author.username.slice(0, 1).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="text-sm font-medium">{p.author.username}</div>
+                    <div className="text-xs text-muted-foreground ml-auto">{new Date(p.createdAt).toLocaleString("vi-VN")}</div>
+                  </div>
+                <div className="text-sm whitespace-pre-wrap">{p.content}</div>
+                {p.images.length ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {p.images.map((src, i) => (
+                      <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "4/3" }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={src} alt="post" className="w-full h-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {p.videos.length ? (
+                  <div className="grid grid-cols-1 gap-2">
+                    {p.videos.map((src, i) => (
+                      <div key={i} className="relative rounded overflow-hidden border" style={{ aspectRatio: "16/9" }}>
+                        <video src={src} controls className="w-full h-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="px-2 py-1 rounded bg-muted">{p.likes} lượt thích</span>
+                  <span className="px-2 py-1 rounded bg-muted">{p.comments.length} bình luận</span>
+                </div>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" className="h-8" onClick={() => toggleLike(p.id)}><ThumbsUp className="size-4 mr-1" />{p.liked ? "Bỏ thích" : "Thích"}</Button>
+                    <Button type="button" variant="outline" className="h-8"><MessageCircle className="size-4 mr-1" />Bình luận</Button>
+                    <Button type="button" variant="outline" className="h-8"><Share2 className="size-4 mr-1" />Chia sẻ</Button>
+                  </div>
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <input
+                      value={commentTexts[p.id] || ""}
+                      onChange={(e) => setCommentTexts((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                      placeholder="Viết bình luận"
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                    />
+                    <Button type="button" variant="outline" className="h-8" onClick={() => submitComment(p.id)}>Gửi</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

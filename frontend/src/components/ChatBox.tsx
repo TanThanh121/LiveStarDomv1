@@ -18,9 +18,12 @@ interface ChatBoxProps {
   isFollowing?: boolean;
   onToggleFollow?: () => void;
   onHeart?: () => void;
+  onlySubscribers?: boolean;
+  heightVariant?: "full" | "split";
+  bordered?: boolean;
 }
 
-export default function ChatBox({ streamId, followers, likes, isFollowing, onToggleFollow, onHeart }: ChatBoxProps) {
+export default function ChatBox({ streamId, followers, likes, isFollowing, onToggleFollow, onHeart, onlySubscribers = false, heightVariant = "full", bordered = true }: ChatBoxProps) {
   const { socket, typingUsers, startTyping, stopTyping } = useSocket();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -80,6 +83,13 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [attachment, setAttachment] = useState<{ name: string } | null>(null);
 
+  const listHeightClass = "h-full";
+  const containerClass = `w-full md:w-80 ${bordered ? 'border-l' : ''} ${heightVariant === "split" ? "flex-1 min-h-0" : "h-full"} flex flex-col`;
+  const displayMessages = useMemo(() => {
+    if (!onlySubscribers) return messages;
+    return messages.filter((m) => roleOf(m.user.username) === "vip");
+  }, [messages, onlySubscribers]);
+
   useEffect(() => {
     socket.emit("join", streamId);
     socket.on("message", (msg: Message) =>
@@ -112,7 +122,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setInput(e.target.value);
     startTyping(streamId);
   };
@@ -148,10 +158,10 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
   
 
   return (
-    <div className="w-full md:w-80 border-l">
+    <div className={containerClass}>
       <div className="px-3 pt-2 border-b">
         <div className="flex items-center justify-between">
-          <div className="text-sm font-medium">Trò chuyện</div>
+          <div className="text-sm font-medium">{onlySubscribers ? "Sub chat" : "Trò chuyện"}</div>
           <div className="flex items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-muted"><Users className="size-3" />{followers ?? 0}</span>
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-muted"><Heart className="size-3" />{likes ?? 0}</span>
@@ -190,9 +200,9 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
           </div>
         ) : null}
       </div>
-      <div className="relative">
+      <div className="relative flex-1 min-h-0 flex flex-col">
         {tab === "chat" ? (
-          <div className="space-y-3 overflow-y-auto h-[calc(100vh-220px)] p-4">
+          <div className={`space-y-3 overflow-y-auto flex-1 ${listHeightClass} p-4`}>
             {pollActive ? (
               <div className="mb-2 p-2 rounded border bg-muted">
                 <div className="text-xs font-medium">Poll</div>
@@ -220,7 +230,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
                 </div>
               </div>
             ) : null}
-            {messages.map((msg) => (
+            {displayMessages.map((msg) => (
               <div key={msg.id} className="group flex items-start gap-2">
                 <Avatar className={compact ? "size-6" : "size-7"}>
                   {msg.user.avatar ? <AvatarImage src={msg.user.avatar} alt={msg.user.username} /> : null}
@@ -231,7 +241,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
                     <span className="font-medium text-foreground">{msg.user.username}</span>
                     {roleOf(msg.user.username) ? (
                       <Badge variant={roleOf(msg.user.username) === "viewer" ? "outline" : "secondary"} className={roleOf(msg.user.username) === "mod" ? "bg-green-500 text-white border-transparent" : roleOf(msg.user.username) === "vip" ? "bg-purple-500 text-white border-transparent" : undefined}>
-                        {roleOf(msg.user.username) as string}
+                        {roleOf(msg.user.username) === "vip" ? "SUB" : (roleOf(msg.user.username) as string)}
                       </Badge>
                     ) : null}
                     <span className="ml-auto">{new Date().toLocaleTimeString().slice(0,5)}</span>
@@ -251,7 +261,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             ))}
           </div>
         ) : (
-          <div className="h-[calc(100vh-220px)] p-4 space-y-2">
+          <div className={`overflow-y-auto flex-1 ${listHeightClass} p-4 space-y-2`}>
             <div className="mb-2 flex flex-wrap gap-2 text-xs">
               <button type="button" className={`px-2 py-1 rounded ${roleFilter === "all" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("all")}>Tất cả</button>
               <button type="button" className={`px-2 py-1 rounded ${roleFilter === "streamer" ? "bg-muted" : "hover:bg-muted"}`} onClick={() => setRoleFilter("streamer")}>Streamer</button>
@@ -272,7 +282,7 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
                   <div className="text-sm">{u.username}</div>
                   {u.role ? (
                     <Badge variant={u.role === "viewer" ? "outline" : "secondary"} className={u.role === "mod" ? "bg-green-500 text-white border-transparent" : u.role === "vip" ? "bg-purple-500 text-white border-transparent" : undefined}>
-                      {u.role}
+                      {u.role === "vip" ? "SUB" : u.role}
                     </Badge>
                   ) : null}
                 </div>
@@ -280,11 +290,6 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             </div>
           </div>
         )}
-        <div className="pointer-events-none absolute bottom-12 left-0 right-0 h-24">
-          {hearts.map((k) => (
-            <div key={k} className="absolute left-1/2 -translate-x-1/2 animate-bounce text-xl">❤️</div>
-          ))}
-        </div>
         <div className="px-4 pb-2 border-t">
           <div className="text-xs font-medium mb-1">Top fan</div>
           {topFans.length === 0 ? (
@@ -301,11 +306,16 @@ export default function ChatBox({ streamId, followers, likes, isFollowing, onTog
             </ul>
           )}
         </div>
+        <div className="pointer-events-none absolute bottom-12 left-0 right-0 h-24">
+          {hearts.map((k) => (
+            <div key={k} className="absolute left-1/2 -translate-x-1/2 animate-bounce text-xl">❤️</div>
+          ))}
+        </div>
       </div>
-      <div className="p-3 space-y-2">
+      <div className="p-3 space-y-2 border-t">
         <Textarea
           value={input}
-          onChange={(e) => handleInputChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+          onChange={(e) => handleInputChange(e)}
           onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
