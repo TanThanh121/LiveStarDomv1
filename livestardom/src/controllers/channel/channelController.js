@@ -1,5 +1,6 @@
 const Channel = require("../../models/Channel");
 const { getChannelCounts } = require("../../realtime/viewers");
+const { uploadBanner } = require("../../middleware/upload");
 
 // Helper: chuẩn hóa customURL
 function normalizeCustomURL(value) {
@@ -252,3 +253,26 @@ async function getChannelViewers(req, res) {
     res.status(500).json({ success: false, message: error.message });
   }
 }
+
+async function uploadBannerHandler(req, res) {
+  uploadBanner(req, res, async function (err) {
+    if (err) return res.status(400).json({ success: false, message: err.message });
+    try {
+      const { id } = req.params;
+      const channel = await Channel.findById(id);
+      if (!channel) return res.status(404).json({ success: false, message: "Không tìm thấy channel" });
+      if (channel.owner.toString() !== req.userId.toString()) {
+        return res.status(403).json({ success: false, message: "Không có quyền cập nhật kênh" });
+      }
+      if (!req.file) return res.status(400).json({ success: false, message: "Không có file" });
+      const relative = `/uploads/banners/${req.file.filename}`;
+      channel.banner = relative;
+      await channel.save();
+      res.json({ success: true, data: { banner: channel.banner } });
+    } catch (e) {
+      res.status(500).json({ success: false, message: "Lỗi server" });
+    }
+  });
+}
+
+module.exports.uploadBanner = uploadBannerHandler;

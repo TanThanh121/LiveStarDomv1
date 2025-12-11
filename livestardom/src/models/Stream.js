@@ -29,8 +29,45 @@ const streamSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ["gaming", "irl", "music", "creative", "esports", "other"],
+      enum: [
+        "just_chatting",
+        "music_singing",
+        "art_drawing",
+        "food_cooking",
+        "travel_outdoors",
+        "science_technology",
+        "education",
+        "sports_fitness",
+        "podcast_talk_show",
+        "asmr",
+        "entertainment",
+        "irl_life",
+        "movies_reaction",
+        "beauty_fashion",
+        "gaming",
+        "other",
+      ],
       default: "other",
+    },
+    subCategory: {
+      type: String,
+      enum: [
+        "action",
+        "adventure",
+        "rpg",
+        "fps",
+        "moba",
+        "battle_royale",
+        "strategy",
+        "simulation",
+        "sports",
+        "racing",
+        "horror",
+        "fighting",
+        "indie",
+        "retro",
+      ],
+      default: null,
     },
     tags: [
       {
@@ -116,7 +153,10 @@ streamSchema.statics.createStream = async function (streamData) {
       throw new Error("Streamer không phải là chủ kênh");
     }
 
-    const existingLiveStream = await this.findOne({ channel: streamData.channel, isLive: true });
+    const existingLiveStream = await this.findOne({
+      channel: streamData.channel,
+      isLive: true,
+    });
     if (existingLiveStream) throw new Error("Channel đã có stream đang live");
 
     // Tạo stream mới
@@ -145,8 +185,12 @@ streamSchema.statics.createPendingStream = async function (streamData) {
   const Channel = mongoose.model("Channel");
   const channel = await Channel.findById(streamData.channel);
   if (!channel) throw new Error("Channel không tồn tại");
-  if (channel.owner.toString() !== streamData.streamer.toString()) throw new Error("Streamer không phải là chủ kênh");
-  const existingLiveStream = await this.findOne({ channel: streamData.channel, isLive: true });
+  if (channel.owner.toString() !== streamData.streamer.toString())
+    throw new Error("Streamer không phải là chủ kênh");
+  const existingLiveStream = await this.findOne({
+    channel: streamData.channel,
+    isLive: true,
+  });
   if (existingLiveStream) throw new Error("Channel đã có stream đang live");
   const stream = new this({
     ...streamData,
@@ -247,6 +291,7 @@ streamSchema.statics.updateStream = async function (
       "title",
       "description",
       "category",
+      "subCategory",
       "tags",
       "thumbnail",
       "quality",
@@ -395,7 +440,11 @@ const Stream = mongoose.model("Stream", streamSchema);
 
 module.exports = Stream;
 
-streamSchema.statics.applyViewersDelta = async function (streamId, incDelta = 0, decDelta = 0) {
+streamSchema.statics.applyViewersDelta = async function (
+  streamId,
+  incDelta = 0,
+  decDelta = 0
+) {
   const s = await this.findById(streamId);
   if (!s) return null;
   if (!s.isLive) return s;
@@ -409,7 +458,9 @@ streamSchema.statics.applyViewersDelta = async function (streamId, incDelta = 0,
   await s.save();
   if (addViews > 0) {
     const Channel = mongoose.model("Channel");
-    await Channel.findByIdAndUpdate(s.channel, { $inc: { totalViews: addViews } });
+    await Channel.findByIdAndUpdate(s.channel, {
+      $inc: { totalViews: addViews },
+    });
   }
   return s;
 };

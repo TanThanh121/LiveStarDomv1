@@ -1,6 +1,7 @@
 const Stream = require("../../models/Stream");
 const Channel = require("../../models/Channel");
 const { getCounts, incManual, decManual } = require("../../realtime/viewers");
+const { uploadStreamThumbnail } = require("../../middleware/upload");
 
 async function createStream(req, res) {
   try {
@@ -29,12 +30,80 @@ async function getLiveStreams(req, res) {
     const { limit, page, category, sort } = req.query;
     const result = await Stream.getLiveStreams({ limit, page, category, sort });
     const origin = `${req.protocol}://${req.get("host")}`;
-    const streams = (result.streams || []).map((s) => {
+    let streams = (result.streams || []).map((s) => {
       const sp = s.streamPath || "";
       const key = s.streamKey || sp.split("/").pop();
       const playbackUrl = key ? `${origin}/live/${key}/index.m3u8` : null;
       return { ...s.toObject(), playbackUrl };
     });
+
+    if (!streams.length) {
+      const demoThumb = (seed) =>
+        `https://picsum.photos/seed/${encodeURIComponent(seed)}/800/450`;
+      const demo = [
+        {
+          id: "demo-1",
+          title: "Gaming — Apex Legends loop",
+          category: "gaming",
+          tags: ["gaming", "fps"],
+          thumbnail: demoThumb("apex"),
+          playbackUrl:
+            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+        },
+        {
+          id: "demo-2",
+          title: "Gaming — Racing loop",
+          category: "gaming",
+          tags: ["gaming", "racing"],
+          thumbnail: demoThumb("racing"),
+          playbackUrl:
+            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
+        },
+        {
+          id: "demo-3",
+          title: "Gaming — MOBA loop",
+          category: "gaming",
+          tags: ["gaming", "moba"],
+          thumbnail: demoThumb("moba"),
+          playbackUrl:
+            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+        },
+        {
+          id: "demo-4",
+          title: "Gaming — Retro loop",
+          category: "gaming",
+          tags: ["gaming", "retro"],
+          thumbnail: demoThumb("retro"),
+          playbackUrl:
+            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+        },
+        {
+          id: "demo-5",
+          title: "Gaming — Adventure loop",
+          category: "gaming",
+          tags: ["gaming", "adventure"],
+          thumbnail: demoThumb("adventure"),
+          playbackUrl:
+            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+        },
+        {
+          id: "demo-6",
+          title: "Gaming — Sandbox loop",
+          category: "gaming",
+          tags: ["gaming", "sandbox"],
+          thumbnail: demoThumb("sandbox"),
+          playbackUrl:
+            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+        },
+      ];
+      streams = demo;
+      const total = demo.length;
+      return res.json({
+        success: true,
+        data: { streams, pagination: { total, page: 1, pages: 1 } },
+      });
+    }
+
     res.json({
       success: true,
       data: { streams, pagination: result.pagination },
@@ -136,6 +205,7 @@ module.exports = {
   increaseViewersREST,
   decreaseViewersREST,
   armLive,
+  uploadThumbnail,
 };
 
 async function getViewersCount(req, res) {
@@ -191,4 +261,32 @@ async function armLive(req, res) {
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
+}
+
+function uploadThumbnail(req, res) {
+  uploadStreamThumbnail(req, res, async function (err) {
+    if (err)
+      return res.status(400).json({ success: false, message: err.message });
+    try {
+      if (!req.file)
+        return res
+          .status(400)
+          .json({ success: false, message: "Không có file" });
+      const stream = await Stream.findById(req.params.id);
+      if (!stream)
+        return res
+          .status(404)
+          .json({ success: false, message: "Không tìm thấy stream" });
+      if (String(stream.streamer) !== String(req.userId))
+        return res
+          .status(403)
+          .json({ success: false, message: "Không có quyền" });
+      const relative = `/uploads/thumbnails/${req.file.filename}`;
+      stream.thumbnail = relative;
+      await stream.save();
+      res.json({ success: true, data: { thumbnail: stream.thumbnail } });
+    } catch (e) {
+      res.status(500).json({ success: false, message: "Lỗi server" });
+    }
+  });
 }

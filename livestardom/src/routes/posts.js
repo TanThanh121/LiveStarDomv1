@@ -1,7 +1,17 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const { authenticateToken } = require("../middleware/auth");
-const { getChannelPosts, getMyPosts, createPost, deletePost } = require("../controllers/post/postController");
+const {
+  getChannelPosts,
+  getMyPosts,
+  createPost,
+  deletePost,
+  likePost,
+  unlikePost,
+  addComment,
+  getLatestPosts,
+  getFeedPosts,
+} = require("../controllers/post/postController");
 
 const router = express.Router();
 
@@ -15,8 +25,12 @@ function validateObjectId(req, res, next) {
 
 router.get("/channel/:id", validateObjectId, getChannelPosts);
 router.get("/me", authenticateToken, getMyPosts);
+router.get("/latest", getLatestPosts);
+router.get("/feed", authenticateToken, getFeedPosts);
 router.post("/channel/:id", authenticateToken, createPost);
 router.delete("/:id", authenticateToken, validateObjectId, deletePost);
+router.post("/:id/like", authenticateToken, validateObjectId, likePost);
+router.delete("/:id/like", authenticateToken, validateObjectId, unlikePost);
+router.post("/:id/comments", authenticateToken, validateObjectId, addComment);
 
 module.exports = router;
-

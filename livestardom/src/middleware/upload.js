@@ -10,6 +10,14 @@ const postsDir = path.join(__dirname, "..", "uploads", "posts");
 if (!fs.existsSync(postsDir)) {
   fs.mkdirSync(postsDir, { recursive: true });
 }
+const thumbnailsDir = path.join(__dirname, "..", "uploads", "thumbnails");
+if (!fs.existsSync(thumbnailsDir)) {
+  fs.mkdirSync(thumbnailsDir, { recursive: true });
+}
+const bannersDir = path.join(__dirname, "..", "uploads", "banners");
+if (!fs.existsSync(bannersDir)) {
+  fs.mkdirSync(bannersDir, { recursive: true });
+}
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -25,6 +33,32 @@ const storage = multer.diskStorage({
 const postStorage = multer.diskStorage({
   destination: function (req, file, cb) {
     cb(null, postsDir);
+  },
+  filename: function (req, file, cb) {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const name = `${req.userId}_${Date.now()}_${Math.random()
+      .toString(36)
+      .slice(2)}${ext}`;
+    cb(null, name);
+  },
+});
+
+const thumbnailStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, thumbnailsDir);
+  },
+  filename: function (req, file, cb) {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const name = `${req.userId}_${Date.now()}_${Math.random()
+      .toString(36)
+      .slice(2)}${ext}`;
+    cb(null, name);
+  },
+});
+
+const bannerStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, bannersDir);
   },
   filename: function (req, file, cb) {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -57,5 +91,20 @@ const uploadPost = multer({
   fileFilter: postFileFilter,
   limits: { fileSize: 50 * 1024 * 1024 },
 }).array("attachments", 5);
+const uploadStreamThumbnail = multer({
+  storage: thumbnailStorage,
+  fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single("thumbnail");
+const uploadBanner = multer({
+  storage: bannerStorage,
+  fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+}).single("banner");
 
-module.exports = { uploadAvatar, uploadPost };
+module.exports = {
+  uploadAvatar,
+  uploadPost,
+  uploadStreamThumbnail,
+  uploadBanner,
+};

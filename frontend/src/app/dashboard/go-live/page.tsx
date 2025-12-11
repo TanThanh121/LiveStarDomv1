@@ -16,9 +16,46 @@ import api from "@/lib/api";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 
+const CATEGORIES = [
+  { value: "just_chatting", label: "Just Chatting" },
+  { value: "music_singing", label: "Music & Singing" },
+  { value: "art_drawing", label: "Art & Drawing" },
+  { value: "food_cooking", label: "Food & Cooking" },
+  { value: "travel_outdoors", label: "Travel & Outdoors" },
+  { value: "science_technology", label: "Science & Technology" },
+  { value: "education", label: "Education" },
+  { value: "sports_fitness", label: "Sports & Fitness" },
+  { value: "podcast_talk_show", label: "Podcast & Talk Show" },
+  { value: "asmr", label: "ASMR" },
+  { value: "entertainment", label: "Entertainment" },
+  { value: "irl_life", label: "IRL Life" },
+  { value: "movies_reaction", label: "Movies & Reaction" },
+  { value: "beauty_fashion", label: "Beauty & Fashion" },
+  { value: "gaming", label: "Gaming" },
+  { value: "other", label: "Khác" },
+];
+
+const GAMING_SUBCATEGORIES = [
+  { value: "fps", label: "FPS Games" },
+  { value: "moba", label: "MOBA Games" },
+  { value: "battle_royale", label: "Battle Royale" },
+  { value: "action", label: "Action Games" },
+  { value: "adventure", label: "Adventure Games" },
+  { value: "rpg", label: "RPG Games" },
+  { value: "strategy", label: "Strategy Games" },
+  { value: "simulation", label: "Simulation Games" },
+  { value: "sports", label: "Sports Games" },
+  { value: "racing", label: "Racing Games" },
+  { value: "horror", label: "Horror Games" },
+  { value: "fighting", label: "Fighting Games" },
+  { value: "indie", label: "Indie Games" },
+  { value: "retro", label: "Retro Games" },
+];
+
 const formSchema = z.object({
   title: z.string().min(1),
   category: z.string().min(1),
+  subCategory: z.string().optional(),
   description: z.string().optional(),
   tags: z.string().optional(),
 });
@@ -26,7 +63,13 @@ const formSchema = z.object({
 export default function GoLive() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: { title: "", category: "gaming", description: "", tags: "" },
+    defaultValues: {
+      title: "",
+      category: "gaming",
+      subCategory: "",
+      description: "",
+      tags: "",
+    },
   });
   const [isStreamer, setIsStreamer] = useState(false);
   const [streamKey, setStreamKey] = useState<string | null>(null);
@@ -34,7 +77,8 @@ export default function GoLive() {
   const [channelError, setChannelError] = useState<string | null>(null);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [currentStreamId, setCurrentStreamId] = useState<string | null>(null);
-  
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -43,7 +87,6 @@ export default function GoLive() {
         const u = me.data?.data?.user ?? me.data?.user;
         setIsStreamer(Boolean(u?.isStreamer));
         setStreamKey(u?.streamKey || null);
-        
       } catch {}
       try {
         const ch = await api.get("/channels/me");
@@ -107,6 +150,10 @@ export default function GoLive() {
         title: values.title,
         description: values.description || "",
         category: values.category,
+        subCategory:
+          values.category === "gaming" && values.subCategory
+            ? values.subCategory
+            : undefined,
         tags: values.tags
           ? values.tags
               .split(",")
@@ -121,6 +168,21 @@ export default function GoLive() {
       const s = res.data?.data ?? res.data;
       setPlaybackUrl(s?.playbackUrl || null);
       setCurrentStreamId(s?._id || s?.id || null);
+      if (thumbnailFile && (s?._id || s?.id)) {
+        try {
+          const fd = new FormData();
+          fd.append("thumbnail", thumbnailFile);
+          await api.post(`/streams/${s._id || s.id}/thumbnail`, fd, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          toast.success("Đã cập nhật thumbnail");
+          setThumbnailFile(null);
+          setThumbnailPreview(null);
+        } catch (e) {
+          void e;
+          toast.error("Upload thumbnail thất bại");
+        }
+      }
       toast.success("Khởi tạo stream thành công");
     } catch (err) {
       const resp = (err as { response?: { data?: { message?: string } } })
@@ -140,6 +202,8 @@ export default function GoLive() {
         title: v.title,
         description: v.description || "",
         category: v.category,
+        subCategory:
+          v.category === "gaming" && v.subCategory ? v.subCategory : undefined,
         tags: v.tags
           ? v.tags
               .split(",")
@@ -191,7 +255,7 @@ export default function GoLive() {
           </Button>
         </div>
         <div className="text-sm">
-          Stream Server: {" "}
+          Stream Server:{" "}
           <span className="font-mono">rtmp://localhost:1940/live</span>
         </div>
         <div className="text-sm">
@@ -224,11 +288,46 @@ export default function GoLive() {
               <FormItem>
                 <FormLabel>Danh mục</FormLabel>
                 <FormControl>
-                  <Input {...field} />
+                  <select
+                    className="h-9 rounded-md border bg-background px-3 text-sm"
+                    value={field.value}
+                    onChange={field.onChange}
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
                 </FormControl>
               </FormItem>
             )}
           />
+          {form.watch("category") === "gaming" ? (
+            <FormField
+              control={form.control}
+              name="subCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Thể loại game</FormLabel>
+                  <FormControl>
+                    <select
+                      className="h-9 rounded-md border bg-background px-3 text-sm"
+                      value={field.value}
+                      onChange={field.onChange}
+                    >
+                      <option value="">Chọn thể loại</option>
+                      {GAMING_SUBCATEGORIES.map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </select>
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          ) : null}
           <FormField
             control={form.control}
             name="description"
@@ -253,6 +352,35 @@ export default function GoLive() {
               </FormItem>
             )}
           />
+          <div className="space-y-2">
+            <div className="text-sm font-medium">Thumbnail</div>
+            <div className="flex items-center gap-2">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  setThumbnailFile(f);
+                  if (!f) {
+                    setThumbnailPreview(null);
+                  } else {
+                    const reader = new FileReader();
+                    reader.onload = () =>
+                      setThumbnailPreview(reader.result as string);
+                    reader.readAsDataURL(f);
+                  }
+                }}
+                className="h-9 rounded-md border bg-background px-3 text-sm"
+              />
+              {thumbnailPreview ? (
+                <img
+                  src={thumbnailPreview}
+                  alt="thumbnail"
+                  className="h-16 w-28 object-cover rounded border"
+                />
+              ) : null}
+            </div>
+          </div>
           <Button type="submit">Khởi tạo stream</Button>
         </form>
       </Form>
@@ -287,7 +415,7 @@ export default function GoLive() {
             </a>
           </div>
           <div className="text-xs text-muted-foreground">
-            Phát bằng trang Watch: {" "}
+            Phát bằng trang Watch:{" "}
             <a
               className="text-primary"
               href={`/watch?${
@@ -298,8 +426,42 @@ export default function GoLive() {
             </a>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={updateMetadata}>Cập nhật metadata</Button>
-            <Button variant="destructive" onClick={endCurrentStream}>End stream</Button>
+            <Button variant="outline" onClick={updateMetadata}>
+              Cập nhật metadata
+            </Button>
+            <Button variant="destructive" onClick={endCurrentStream}>
+              End stream
+            </Button>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  if (!currentStreamId) {
+                    toast.error("Chưa có stream đang chạy");
+                    return;
+                  }
+                  if (!thumbnailFile) {
+                    toast.info("Chọn file ảnh trước");
+                    return;
+                  }
+                  const fd = new FormData();
+                  fd.append("thumbnail", thumbnailFile);
+                  await api.post(`/streams/${currentStreamId}/thumbnail`, fd, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                  });
+                  toast.success("Đã cập nhật thumbnail");
+                  setThumbnailFile(null);
+                  setThumbnailPreview(null);
+                } catch (e) {
+                  const resp = (
+                    e as { response?: { data?: { message?: string } } }
+                  ).response?.data;
+                  toast.error(resp?.message || "Upload thumbnail thất bại");
+                }
+              }}
+            >
+              Cập nhật thumbnail
+            </Button>
           </div>
         </div>
       ) : null}

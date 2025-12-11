@@ -11,6 +11,7 @@ const {
   deleteChannel,
   getMyChannel,
   getChannelViewers,
+  uploadBanner,
 } = require("../controllers/channel/channelController");
 
 function validateObjectId(req, res, next) {
@@ -36,5 +37,6 @@ router.get("/:id", validateObjectId, getChannelById);
 router.post("/", authenticateToken, createChannel);
 router.put("/:id", authenticateToken, validateObjectId, updateChannel);
 router.delete("/:id", authenticateToken, validateObjectId, deleteChannel);
+router.post("/:id/banner", authenticateToken, validateObjectId, uploadBanner);
 
 module.exports = router;

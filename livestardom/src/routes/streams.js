@@ -12,6 +12,7 @@ const {
   increaseViewersREST,
   decreaseViewersREST,
   armLive,
+  uploadThumbnail,
 } = require("../controllers/stream/streamController");
 
 router.post("/", authenticateToken, createStream);
@@ -24,5 +25,6 @@ router.get("/:id/viewers", getViewersCount);
 router.post("/:id/viewers/increase", increaseViewersREST);
 router.post("/:id/viewers/decrease", decreaseViewersREST);
 router.put("/arm", authenticateToken, armLive);
+router.post("/:id/thumbnail", authenticateToken, uploadThumbnail);
 
 module.exports = router;
