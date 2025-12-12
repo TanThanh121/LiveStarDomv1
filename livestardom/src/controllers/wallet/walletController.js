@@ -147,6 +147,38 @@ async function subscribe(req, res) {
       success: true,
       data: { subscription: sub, balance: w?.balance ?? 0 },
     });
+    try {
+      const Notification = mongoose.model("Notification");
+      const User = mongoose.model("User");
+      const sender = await User.findById(req.userId).select(
+        "username displayName"
+      );
+      const content = `${
+        sender?.displayName || sender?.username || "Người dùng"
+      } đã subscribe kênh của bạn`;
+      const notif = await Notification.createNotification({
+        recipient: channel.owner,
+        sender: req.userId,
+        type: "subscription",
+        title: "Đăng ký mới",
+        content,
+        relatedResource: {
+          resourceType: "subscription",
+          resourceId: sub._id,
+        },
+        metadata: { channelId: String(channel._id) },
+      });
+      const io = req.app.get("io");
+      if (io)
+        io.to(`user:${String(channel.owner)}`).emit("notification", {
+          id: String(notif._id),
+          type: notif.type,
+          title: notif.title,
+          content: notif.content,
+          createdAt: notif.createdAt,
+          relatedResource: notif.relatedResource,
+        });
+    } catch {}
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

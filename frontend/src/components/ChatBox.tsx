@@ -15,6 +15,7 @@ import { Heart, Users } from "lucide-react";
 import { useUserStore } from "@/stores/userStore";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 
 interface ChatBoxProps {
   streamId: string;
@@ -258,9 +259,22 @@ export default function ChatBox({
               body: JSON.stringify({ message: text, type: "text" }),
             }
           );
-          const json = await res.json();
-          const data = json?.data || json;
-          void data;
+          if (!res.ok) {
+            let msg = "Gửi tin nhắn thất bại";
+            try {
+              const err = await res.json();
+              msg = err?.message || msg;
+            } catch {}
+            if (res.status === 429) {
+              toast.error(
+                msg || "Bạn đang gửi quá nhanh (10s/lần cho user free)"
+              );
+            } else {
+              toast.error(msg);
+            }
+            return;
+          }
+          await res.json();
         } catch {}
       })();
       setInput("");
@@ -573,6 +587,8 @@ export default function ChatBox({
                       roleOf(msg.user.username) === "streamer" ||
                       roleOf(msg.user.username) === "mod"
                         ? "bg-muted p-2 rounded"
+                        : roleOf(msg.user.username) === "vip"
+                        ? "p-2 rounded border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/30"
                         : ""
                     }`}
                   >

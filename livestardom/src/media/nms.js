@@ -4,7 +4,7 @@ const mongoose = require("mongoose");
 const NodeMediaServer = require("node-media-server");
 const { spawn } = require("child_process");
 
-function startNMS() {
+function startNMS(ioArg) {
   const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
   const mediaRoot = process.env.MEDIA_ROOT
     ? path.resolve(process.env.MEDIA_ROOT)
@@ -82,6 +82,49 @@ function startNMS() {
         await pending.save();
         const User = mongoose.model("User");
         await User.findByIdAndUpdate(user._id, { isLive: true });
+        try {
+          const Follow = mongoose.model("Follow");
+          const Notification = mongoose.model("Notification");
+          const followers = await Follow.find({
+            following: channel._id,
+            isActive: true,
+            notifications: true,
+          })
+            .select("follower")
+            .lean();
+          const recipientIds = followers.map((f) => String(f.follower));
+          if (recipientIds.length > 0) {
+            const title = "Stream đã bắt đầu";
+            const content = `${channel.name || "Kênh"} đang live: ${
+              pending.title || "Live"
+            }`;
+            const bulk = await Notification.createBulkNotifications(
+              recipientIds,
+              {
+                sender: user._id,
+                type: "stream_started",
+                title,
+                content,
+                relatedResource: {
+                  resourceType: "stream",
+                  resourceId: pending._id,
+                },
+                metadata: { channelId: String(channel._id) },
+              }
+            );
+            if (ioArg)
+              for (const n of bulk.notifications) {
+                ioArg.to(`user:${String(n.recipient)}`).emit("notification", {
+                  id: String(n._id),
+                  type: n.type,
+                  title: n.title,
+                  content: n.content,
+                  createdAt: n.createdAt,
+                  relatedResource: n.relatedResource,
+                });
+              }
+          }
+        } catch {}
       } else {
         const data = {
           title: "Live",
@@ -93,7 +136,50 @@ function startNMS() {
           streamPath: session.streamPath,
           streamKey: key,
         };
-        await Stream.createStream(data);
+        const created = await Stream.createStream(data);
+        try {
+          const Follow = mongoose.model("Follow");
+          const Notification = mongoose.model("Notification");
+          const followers = await Follow.find({
+            following: channel._id,
+            isActive: true,
+            notifications: true,
+          })
+            .select("follower")
+            .lean();
+          const recipientIds = followers.map((f) => String(f.follower));
+          if (recipientIds.length > 0) {
+            const title = "Stream đã bắt đầu";
+            const content = `${channel.name || "Kênh"} đang live: ${
+              created.title || "Live"
+            }`;
+            const bulk = await Notification.createBulkNotifications(
+              recipientIds,
+              {
+                sender: user._id,
+                type: "stream_started",
+                title,
+                content,
+                relatedResource: {
+                  resourceType: "stream",
+                  resourceId: created._id,
+                },
+                metadata: { channelId: String(channel._id) },
+              }
+            );
+            if (ioArg)
+              for (const n of bulk.notifications) {
+                ioArg.to(`user:${String(n.recipient)}`).emit("notification", {
+                  id: String(n._id),
+                  type: n.type,
+                  title: n.title,
+                  content: n.content,
+                  createdAt: n.createdAt,
+                  relatedResource: n.relatedResource,
+                });
+              }
+          }
+        } catch {}
       }
       try {
         channel.liveArmedUntil = null;

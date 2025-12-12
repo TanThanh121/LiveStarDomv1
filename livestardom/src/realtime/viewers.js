@@ -91,6 +91,19 @@ function attach(io) {
         typeof data === "string" ? "Khách" : String(data?.user || "Khách");
       if (room) io.to(`chat:${room}`).emit("stopTyping", user);
     });
+    socket.on("join_user", (data) => {
+      const userId =
+        typeof data === "string" ? data : String(data?.userId || "");
+      if (userId) {
+        socket.join(`user:${userId}`);
+        socket.data.userId = userId;
+      }
+    });
+    socket.on("leave_user", () => {
+      const uid = socket.data.userId;
+      if (uid) socket.leave(`user:${uid}`);
+      socket.data.userId = undefined;
+    });
   });
   setInterval(() => {
     for (const [streamId, set] of rooms.entries()) {

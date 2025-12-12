@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import socket from '@/lib/socket';
+import { useUserStore } from '@/stores/userStore';
 
 export const useSocket = () => {
   const [isConnected, setIsConnected] = useState(socket.connected);
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
+  const user = useUserStore((s) => s.user);
 
   useEffect(() => {
     socket.connect();
@@ -25,6 +27,14 @@ export const useSocket = () => {
       socket.off('stopTyping', onStopTyping);
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    socket.emit('join_user', { userId: user.id });
+    return () => {
+      socket.emit('leave_user');
+    };
+  }, [user?.id]);
 
   const startTyping = (room: string) => socket.emit('typing', room);
   const stopTyping = (room: string) => socket.emit('stopTyping', room);

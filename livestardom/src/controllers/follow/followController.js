@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Follow = require("../../models/Follow");
 const Channel = require("../../models/Channel");
+const Notification = require("../../models/Notification");
 
 async function followChannel(req, res) {
   try {
@@ -31,6 +32,33 @@ async function followChannel(req, res) {
       following: id,
       notifications,
     });
+    try {
+      const User = mongoose.model("User");
+      const sender = await User.findById(userId).select(
+        "username displayName"
+      );
+      const content = `${sender?.displayName || sender?.username || "Người dùng"} đã theo dõi kênh của bạn`;
+      const notif = await Notification.createNotification({
+        recipient: channel.owner,
+        sender: userId,
+        type: "new_follower",
+        title: "Người theo dõi mới",
+        content,
+        relatedResource: { resourceType: "channel", resourceId: channel._id },
+      });
+      const io = req.app.get("io");
+      if (io)
+        io
+          .to(`user:${String(channel.owner)}`)
+          .emit("notification", {
+            id: String(notif._id),
+            type: notif.type,
+            title: notif.title,
+            content: notif.content,
+            createdAt: notif.createdAt,
+            relatedResource: notif.relatedResource,
+          });
+    } catch {}
     res.status(201).json({ success: true, data: follow });
   } catch (error) {
     res

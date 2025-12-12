@@ -109,6 +109,65 @@ function createPost(req, res) {
         "author",
         "username displayName avatar"
       );
+      try {
+        const Notification = mongoose.model("Notification");
+        const Follow = mongoose.model("Follow");
+        const Subscription = mongoose.model("Subscription");
+        let recipientIds = [];
+        if (visibility === "private") {
+          const now = new Date();
+          const subs = await Subscription.find({
+            channel: channel._id,
+            active: true,
+            expires: { $gt: now },
+          })
+            .select("user")
+            .lean();
+          recipientIds = subs.map((s) => String(s.user));
+        } else {
+          const follows = await Follow.find({
+            following: channel._id,
+            isActive: true,
+            notifications: true,
+          })
+            .select("follower")
+            .lean();
+          recipientIds = follows.map((f) => String(f.follower));
+        }
+        if (recipientIds.length > 0) {
+          const title = "Bài viết mới";
+          const preview = text.slice(0, 120);
+          const content = preview
+            ? `Bài viết: ${preview}${text.length > 120 ? "..." : ""}`
+            : "Có bài viết mới được đăng";
+          const bulk = await Notification.createBulkNotifications(
+            recipientIds,
+            {
+              sender: req.userId,
+              type: "other",
+              title,
+              content,
+              relatedResource: {
+                resourceType: "channel",
+                resourceId: channel._id,
+              },
+              metadata: { postId: String(p._id), visibility },
+            }
+          );
+          const io = req.app.get("io");
+          if (io)
+            for (const n of bulk.notifications) {
+              io.to(`user:${String(n.recipient)}`).emit("notification", {
+                id: String(n._id),
+                type: n.type,
+                title: n.title,
+                content: n.content,
+                createdAt: n.createdAt,
+                relatedResource: n.relatedResource,
+              });
+            }
+        }
+      } catch {}
       res.status(201).json({ success: true, data: full });
     } catch (e) {
       res.status(400).json({ success: false, message: e.message });
@@ -151,12 +210,10 @@ async function likePost(req, res) {
           expires: { $gt: now },
         });
         if (!sub)
-          return res
-            .status(403)
-            .json({
-              success: false,
-              message: "Chỉ hội viên mới được tương tác",
-            });
+          return res.status(403).json({
+            success: false,
+            message: "Chỉ hội viên mới được tương tác",
+          });
       }
     }
     const already = p.likedBy.some((u) => String(u) === String(req.userId));
@@ -223,12 +280,10 @@ async function addComment(req, res) {
           expires: { $gt: now },
         });
         if (!sub)
-          return res
-            .status(403)
-            .json({
-              success: false,
-              message: "Chỉ hội viên mới được tương tác",
-            });
+          return res.status(403).json({
+            success: false,
+            message: "Chỉ hội viên mới được tương tác",
+          });
       }
     }
     p.comments.push({ user: req.userId, text: t });
