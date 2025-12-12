@@ -188,29 +188,63 @@ function startNMS(ioArg) {
       try {
         publishSessions.set(String(key), session);
       } catch {}
-      // manual ffmpeg to generate HLS
       try {
         const inputUrl = `rtmp://127.0.0.1:1940/live/${key}`;
         const outDir = path.join(mediaRoot, "live", key);
         if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
-        const outFile = path.join(outDir, "index.m3u8");
-        const segTpl = path.join(outDir, "segment_%03d.ts");
+        const outTpl = path.join(outDir, "%v", "index.m3u8");
+        const segTpl = path.join(outDir, "%v", "segment_%03d.ts");
+        const masterName = "index.m3u8";
         const args = [
           "-y",
           "-i",
           inputUrl,
+          "-filter_complex",
+          "[0:v]split=3[v1][v2][v3];[v1]scale=-2:720[v1o];[v2]scale=-2:480[v2o];[v3]scale=-2:360[v3o]",
+          "-map",
+          "[v1o]",
+          "-map",
+          "a:0",
+          "-map",
+          "[v2o]",
+          "-map",
+          "a:0",
+          "-map",
+          "[v3o]",
+          "-map",
+          "a:0",
           "-c:v",
           "libx264",
+          "-c:a",
+          "aac",
+          "-b:v:0",
+          "2800k",
+          "-maxrate:v:0",
+          "3000k",
+          "-bufsize:v:0",
+          "4200k",
+          "-b:a:0",
+          "128k",
+          "-b:v:1",
+          "1400k",
+          "-maxrate:v:1",
+          "1600k",
+          "-bufsize:v:1",
+          "2400k",
+          "-b:a:1",
+          "96k",
+          "-b:v:2",
+          "800k",
+          "-maxrate:v:2",
+          "900k",
+          "-bufsize:v:2",
+          "1200k",
+          "-b:a:2",
+          "64k",
           "-preset",
           "veryfast",
           "-tune",
           "zerolatency",
-          "-c:a",
-          "aac",
-          "-b:a",
-          "128k",
-          "-ar",
-          "44100",
           "-f",
           "hls",
           "-hls_time",
@@ -218,10 +252,14 @@ function startNMS(ioArg) {
           "-hls_list_size",
           "6",
           "-hls_flags",
-          "delete_segments",
+          "delete_segments+independent_segments",
+          "-master_pl_name",
+          masterName,
+          "-var_stream_map",
+          "v:0,name:720p a:0,agroup:aud v:1,name:480p a:1,agroup:aud v:2,name:360p a:2,agroup:aud",
           "-hls_segment_filename",
           segTpl,
-          outFile,
+          outTpl,
         ];
         const proc = spawn(ffmpegPath, args, { stdio: "ignore" });
         ffmpegProcs.set(key, proc);
