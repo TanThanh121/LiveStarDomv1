@@ -184,6 +184,42 @@ async function deletePost(req, res) {
   }
 }
 
+async function updatePost(req, res) {
+  try {
+    const { id } = req.params;
+    const p = await Post.findById(id);
+    if (!p || p.isDeleted)
+      return res
+        .status(404)
+        .json({ success: false, message: "Bài viết không tồn tại" });
+    const channel = await Channel.findById(p.channel);
+    if (!channel)
+      return res
+        .status(404)
+        .json({ success: false, message: "Không tìm thấy channel" });
+    const isOwner = String(channel.owner) === String(req.userId);
+    const isAuthor = String(p.author) === String(req.userId);
+    if (!isOwner && !isAuthor)
+      return res
+        .status(403)
+        .json({ success: false, message: "Không có quyền sửa bài viết" });
+    const text = typeof req.body.text === "string" ? req.body.text : p.text;
+    const visibility =
+      req.body.visibility === "private" || req.body.visibility === "public"
+        ? req.body.visibility
+        : p.visibility;
+    p.text = text;
+    p.visibility = visibility;
+    await p.save();
+    const full = await Post.findById(p._id)
+      .populate("author", "username displayName avatar")
+      .populate("channel", "name customURL");
+    res.json({ success: true, data: full });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+}
+
 async function likePost(req, res) {
   try {
     const { id } = req.params;
@@ -377,6 +413,7 @@ module.exports = {
   getChannelPosts,
   getMyPosts,
   createPost,
+  updatePost,
   deletePost,
   likePost,
   unlikePost,

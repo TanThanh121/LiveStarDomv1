@@ -147,6 +147,11 @@ export default function ChannelPublicPage() {
   );
   const [commentTexts, setCommentTexts] = useState<Record<string, string>>({});
   const [showComments, setShowComments] = useState<Record<string, boolean>>({});
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editText, setEditText] = useState<string>("");
+  const [editVisibility, setEditVisibility] = useState<"public" | "private">(
+    "public"
+  );
   const [posting, setPosting] = useState(false);
   const user = useUserStore((s) => s.user);
   const isOwner = useMemo(() => {
@@ -1094,15 +1099,29 @@ export default function ChannelPublicPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-8"
+                      onClick={() => toggleLike(p.id)}
+                    >
+                      <ThumbsUp className="size-4 mr-1" />
+                      {p.liked ? "Bỏ thích" : "Thích"}
+                    </Button>
+                    {isOwner ? (
                       <Button
                         type="button"
                         variant="outline"
                         className="h-8"
-                        onClick={() => toggleLike(p.id)}
+                        onClick={() => {
+                          setEditingPostId(p.id);
+                          setEditText(p.content);
+                          setEditVisibility(p.visibility || "public");
+                        }}
                       >
-                        <ThumbsUp className="size-4 mr-1" />
-                        {p.liked ? "Bỏ thích" : "Thích"}
+                        Sửa bài viết
                       </Button>
+                    ) : null}
                       <Button
                         type="button"
                         variant="outline"
@@ -1419,6 +1438,78 @@ export default function ChannelPublicPage() {
                     </div>
                   </div>
                 ) : null}
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+        {editingPostId ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div
+              className="absolute inset-0 bg-black/50"
+              onClick={() => setEditingPostId(null)}
+            />
+            <Card className="relative z-10 w-full max-w-lg">
+              <CardContent className="p-4 space-y-3">
+                <div className="text-lg font-semibold">Sửa bài viết</div>
+                <textarea
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  className="w-full h-32 rounded-md border p-2 text-sm"
+                />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm">Chế độ</span>
+                  <select
+                    value={editVisibility}
+                    onChange={(e) =>
+                      setEditVisibility(
+                        e.target.value === "private" ? "private" : "public"
+                      )
+                    }
+                    className="h-8 rounded-md border px-2 text-sm"
+                  >
+                    <option value="public">Public</option>
+                    <option value="private">Private (Subscribers)</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() => setEditingPostId(null)}
+                  >
+                    Hủy
+                  </Button>
+                  <Button
+                    type="button"
+                    className="h-8"
+                    onClick={async () => {
+                      try {
+                        const id = editingPostId!;
+                        const res = await api.put(`/posts/${id}`, {
+                          text: editText,
+                          visibility: editVisibility,
+                        });
+                        const saved = res.data?.data ?? res.data;
+                        setPosts((prev) => {
+                          return prev.map((pp) =>
+                            pp.id === id
+                              ? {
+                                  ...pp,
+                                  content: saved?.text || editText,
+                                  visibility:
+                                    saved?.visibility || editVisibility,
+                                }
+                              : pp
+                          );
+                        });
+                        setEditingPostId(null);
+                      } catch {}
+                    }}
+                  >
+                    Lưu
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </div>

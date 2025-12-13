@@ -11,6 +11,7 @@ const {
   addComment,
   getLatestPosts,
   getFeedPosts,
+  updatePost,
 } = require("../controllers/post/postController");
 
 const router = express.Router();
@@ -28,6 +29,7 @@ router.get("/me", authenticateToken, getMyPosts);
 router.get("/latest", getLatestPosts);
 router.get("/feed", authenticateToken, getFeedPosts);
 router.post("/channel/:id", authenticateToken, createPost);
+router.put("/:id", authenticateToken, validateObjectId, updatePost);
 router.delete("/:id", authenticateToken, validateObjectId, deletePost);
 router.post("/:id/like", authenticateToken, validateObjectId, likePost);
 router.delete("/:id/like", authenticateToken, validateObjectId, unlikePost);

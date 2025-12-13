@@ -107,6 +107,11 @@ export default function MyChannelPage() {
   );
   const [commentTexts, setCommentTexts] = useState<Record<string, string>>({});
   const [showComments, setShowComments] = useState<Record<string, boolean>>({});
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editText, setEditText] = useState<string>("");
+  const [editVisibility, setEditVisibility] = useState<"public" | "private">(
+    "public"
+  );
   const [posting, setPosting] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [schedTitle, setSchedTitle] = useState("");
@@ -537,645 +542,751 @@ export default function MyChannelPage() {
   }
 
   return (
-    <div className="min-h-screen p-0">
-      <div className="relative z-0 w-full h-48 sm:h-56 md:h-64 overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={(() => {
-            const b = channel.banner;
-            if (!b) return "/default-banner.png";
-            if (b.startsWith("/uploads")) return `${backendBase}${b}`;
-            if (
-              b.startsWith("http://") ||
-              b.startsWith("https://") ||
-              b.startsWith("data:")
-            )
-              return b;
-            if (b.startsWith("/")) return b;
-            return `${backendBase}/${b}`;
-          })()}
-          alt="Banner"
-          className="object-cover w-full h-full"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-transparent" />
-      </div>
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 -mt-16">
-        <div className="flex items-end gap-4">
-          <Avatar className="size-28 -mt-16 border-2 border-background shadow-sm ring-2 ring-background">
-            {avatarPreview || user?.avatar ? (
-              <AvatarImage
-                alt=""
-                src={(() => {
-                  const s = (avatarPreview || user?.avatar) as string;
-                  if (!s) return "";
-                  return s.startsWith("/uploads") ? `${backendBase}${s}` : s;
-                })()}
-              />
-            ) : null}
-            <AvatarFallback>
-              {user?.username?.[0]?.toUpperCase() || "U"}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <div className="text-3xl font-semibold">{channel.name}</div>
-              {channel.isVerified ? (
-                <Badge className="bg-blue-600">Verified</Badge>
+    <>
+      <div className="min-h-screen p-0">
+        <div className="relative z-0 w-full h-48 sm:h-56 md:h-64 overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={(() => {
+              const b = channel.banner;
+              if (!b) return "/default-banner.png";
+              if (b.startsWith("/uploads")) return `${backendBase}${b}`;
+              if (
+                b.startsWith("http://") ||
+                b.startsWith("https://") ||
+                b.startsWith("data:")
+              )
+                return b;
+              if (b.startsWith("/")) return b;
+              return `${backendBase}/${b}`;
+            })()}
+            alt="Banner"
+            className="object-cover w-full h-full"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-transparent" />
+        </div>
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-8 -mt-16">
+          <div className="flex items-end gap-4">
+            <Avatar className="size-28 -mt-16 border-2 border-background shadow-sm ring-2 ring-background">
+              {avatarPreview || user?.avatar ? (
+                <AvatarImage
+                  alt=""
+                  src={(() => {
+                    const s = (avatarPreview || user?.avatar) as string;
+                    if (!s) return "";
+                    return s.startsWith("/uploads") ? `${backendBase}${s}` : s;
+                  })()}
+                />
               ) : null}
-            </div>
-            <div
-              className="mt-1 inline-flex items-center text-sm font-medium rounded-full px-3 py-1 
+              <AvatarFallback>
+                {user?.username?.[0]?.toUpperCase() || "U"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-semibold">{channel.name}</div>
+                {channel.isVerified ? (
+                  <Badge className="bg-blue-600">Verified</Badge>
+                ) : null}
+              </div>
+              <div
+                className="mt-1 inline-flex items-center text-sm font-medium rounded-full px-3 py-1 
   bg-white/10 backdrop-blur-md text-white 
   border border-white/20 shadow-lg shadow-black/20"
-            >
-              @{channel.customURL || user?.username}
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <Badge
-                variant="default"
-                className="px-2 py-1 flex items-center gap-1"
               >
-                <Users className="size-3" />
-                {channel.followers}
-              </Badge>
-              <Badge
-                variant="secondary"
-                className="px-2 py-1 flex items-center gap-1"
-              >
-                <Eye className="size-3" />
-                {channel.totalViews}
-              </Badge>
-            </div>
-            <div className="mt-3 flex gap-2 flex-wrap">
-              {(() => {
-                const slug =
-                  channel.customURL || channel._id || user?.username || "";
-                return (
-                  <>
-                    <Button variant="outline" asChild className="h-8">
-                      <Link
-                        href={`/channels/${encodeURIComponent(slug)}/followers`}
-                      >
-                        Followers
-                      </Link>
-                    </Button>
-                    <Button variant="outline" asChild className="h-8">
-                      <Link
-                        href={`/channels/${encodeURIComponent(slug)}/following`}
-                      >
-                        Following
-                      </Link>
-                    </Button>
-                  </>
-                );
-              })()}
-              <Button
-                asChild
-                className="transition-transform hover:scale-[1.02] hover:shadow-sm"
-              >
-                <Link href="/dashboard/go-live">Go Live</Link>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="transition-transform hover:scale-[1.02] hover:shadow-sm"
-                onClick={() => setScheduleOpen(true)}
-              >
-                Tạo lịch phát
-              </Button>
-              <Button
-                variant="outline"
-                asChild
-                className="transition-transform hover:scale-[1.02] hover:shadow-sm"
-              >
-                <Link href="#">Chỉnh sửa kênh</Link>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="transition-transform hover:scale-[1.02] hover:shadow-sm"
-                onClick={() => setShowBannerEditor((v) => !v)}
-              >
-                Đổi banner
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="transition-transform hover:scale-[1.02] hover:shadow-sm"
-                onClick={() => setShowAvatarEditor((v) => !v)}
-              >
-                Đổi avatar
-              </Button>
+                @{channel.customURL || user?.username}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <Badge
+                  variant="default"
+                  className="px-2 py-1 flex items-center gap-1"
+                >
+                  <Users className="size-3" />
+                  {channel.followers}
+                </Badge>
+                <Badge
+                  variant="secondary"
+                  className="px-2 py-1 flex items-center gap-1"
+                >
+                  <Eye className="size-3" />
+                  {channel.totalViews}
+                </Badge>
+              </div>
+              <div className="mt-3 flex gap-2 flex-wrap">
+                {(() => {
+                  const slug =
+                    channel.customURL || channel._id || user?.username || "";
+                  return (
+                    <>
+                      <Button variant="outline" asChild className="h-8">
+                        <Link
+                          href={`/channels/${encodeURIComponent(
+                            slug
+                          )}/followers`}
+                        >
+                          Followers
+                        </Link>
+                      </Button>
+                      <Button variant="outline" asChild className="h-8">
+                        <Link
+                          href={`/channels/${encodeURIComponent(
+                            slug
+                          )}/following`}
+                        >
+                          Following
+                        </Link>
+                      </Button>
+                    </>
+                  );
+                })()}
+                <Button
+                  asChild
+                  className="transition-transform hover:scale-[1.02] hover:shadow-sm"
+                >
+                  <Link href="/dashboard/go-live">Go Live</Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="transition-transform hover:scale-[1.02] hover:shadow-sm"
+                  onClick={() => setScheduleOpen(true)}
+                >
+                  Tạo lịch phát
+                </Button>
+                <Button
+                  variant="outline"
+                  asChild
+                  className="transition-transform hover:scale-[1.02] hover:shadow-sm"
+                >
+                  <Link href="#">Chỉnh sửa kênh</Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="transition-transform hover:scale-[1.02] hover:shadow-sm"
+                  onClick={() => setShowBannerEditor((v) => !v)}
+                >
+                  Đổi banner
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="transition-transform hover:scale-[1.02] hover:shadow-sm"
+                  onClick={() => setShowAvatarEditor((v) => !v)}
+                >
+                  Đổi avatar
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-        {scheduleOpen ? (
-          <Card className="mt-4">
-            <CardContent className="p-4 space-y-3">
-              <div className="text-sm font-medium">Tạo lịch phát</div>
-              <div className="grid grid-cols-1 gap-2">
-                <input
-                  value={schedTitle}
-                  onChange={(e) => setSchedTitle(e.target.value)}
-                  placeholder="Tiêu đề"
-                  className="h-9 rounded-md border bg-background px-3 text-sm w-full"
-                />
-                <Textarea
-                  value={schedDesc}
-                  onChange={(e) => setSchedDesc(e.target.value)}
-                  placeholder="Mô tả"
-                />
-                <input
-                  type="datetime-local"
-                  value={schedStart}
-                  onChange={(e) => setSchedStart(e.target.value)}
-                  className="h-9 rounded-md border bg-background px-3 text-sm w-full"
-                />
-                <input
-                  type="number"
-                  min={15}
-                  max={600}
-                  value={String(schedDuration)}
-                  onChange={(e) => setSchedDuration(Number(e.target.value))}
-                  placeholder="Thời lượng (phút)"
-                  className="h-9 rounded-md border bg-background px-3 text-sm w-full"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  onClick={async () => {
-                    if (!channel?._id) return;
-                    if (!schedStart) {
-                      toast.error("Chọn thời gian bắt đầu");
-                      return;
-                    }
-                    try {
-                      const payload = {
-                        channel: channel._id,
-                        title: schedTitle || "Stream",
-                        description: schedDesc || "",
-                        scheduledStartTime: new Date(schedStart).toISOString(),
-                        estimatedDuration: Number(schedDuration || 60),
-                        category: "other",
-                        tags: [],
-                        isPublic: true,
-                      };
-                      await api.post("/schedules", payload);
-                      setScheduleOpen(false);
-                      toast.success("Đã tạo lịch phát");
-                    } catch (e: unknown) {
-                      const msg =
-                        (e as { response?: { data?: { message?: string } } })
-                          .response?.data?.message || "Tạo lịch thất bại";
-                      toast.error(msg);
-                    }
-                  }}
-                >
-                  Tạo lịch
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setScheduleOpen(false)}
-                >
-                  Đóng
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-        {showAvatarEditor ? (
-          <Card className="mt-4">
-            <CardContent className="p-4 space-y-3">
-              <div className="text-sm font-medium">Upload avatar từ máy</div>
-              <div className="space-y-2">
-                <div className="text-sm font-medium">Hoặc upload từ máy</div>
-                <div className="flex items-center gap-2">
+          {scheduleOpen ? (
+            <Card className="mt-4">
+              <CardContent className="p-4 space-y-3">
+                <div className="text-sm font-medium">Tạo lịch phát</div>
+                <div className="grid grid-cols-1 gap-2">
                   <input
-                    type="file"
-                    accept="image/*"
-                    className="text-sm"
-                    id="file-avatar"
+                    value={schedTitle}
+                    onChange={(e) => setSchedTitle(e.target.value)}
+                    placeholder="Tiêu đề"
+                    className="h-9 rounded-md border bg-background px-3 text-sm w-full"
                   />
+                  <Textarea
+                    value={schedDesc}
+                    onChange={(e) => setSchedDesc(e.target.value)}
+                    placeholder="Mô tả"
+                  />
+                  <input
+                    type="datetime-local"
+                    value={schedStart}
+                    onChange={(e) => setSchedStart(e.target.value)}
+                    className="h-9 rounded-md border bg-background px-3 text-sm w-full"
+                  />
+                  <input
+                    type="number"
+                    min={15}
+                    max={600}
+                    value={String(schedDuration)}
+                    onChange={(e) => setSchedDuration(Number(e.target.value))}
+                    placeholder="Thời lượng (phút)"
+                    className="h-9 rounded-md border bg-background px-3 text-sm w-full"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
                     onClick={async () => {
+                      if (!channel?._id) return;
+                      if (!schedStart) {
+                        toast.error("Chọn thời gian bắt đầu");
+                        return;
+                      }
                       try {
-                        const el = document.getElementById(
-                          "file-avatar"
-                        ) as HTMLInputElement | null;
-                        const file = el?.files?.[0];
-                        if (!file) {
-                          toast.error("Chưa chọn file");
-                          return;
-                        }
-                        const fd = new FormData();
-                        fd.append("avatar", file);
-                        const res = await api.post("/users/avatar", fd);
-                        const data = res.data?.data ?? res.data;
-                        if (data?.avatar) {
-                          const path = String(data.avatar);
-                          setAvatarPreview(path);
-                          useUserStore.getState().setUser({
-                            id: user!.id,
-                            username: user!.username,
-                            role: user!.role,
-                            avatar: path,
-                          });
-                          toast.success("Đã upload avatar");
-                        }
+                        const payload = {
+                          channel: channel._id,
+                          title: schedTitle || "Stream",
+                          description: schedDesc || "",
+                          scheduledStartTime: new Date(
+                            schedStart
+                          ).toISOString(),
+                          estimatedDuration: Number(schedDuration || 60),
+                          category: "other",
+                          tags: [],
+                          isPublic: true,
+                        };
+                        await api.post("/schedules", payload);
+                        setScheduleOpen(false);
+                        toast.success("Đã tạo lịch phát");
                       } catch (e: unknown) {
                         const msg =
                           (e as { response?: { data?: { message?: string } } })
-                            .response?.data?.message || "Upload thất bại";
+                            .response?.data?.message || "Tạo lịch thất bại";
                         toast.error(msg);
                       }
                     }}
                   >
-                    Upload
+                    Tạo lịch
                   </Button>
-                </div>
-              </div>
-              {avatarPreview ? (
-                <div className="mt-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={avatarPreview}
-                    alt="avatar preview"
-                    className="max-w-40 rounded-md"
-                  />
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        ) : null}
-        {showBannerEditor ? (
-          <Card className="mt-4">
-            <CardContent className="p-4 space-y-3">
-              <div className="text-sm font-medium">
-                Upload banner kênh từ máy
-              </div>
-              <div className="space-y-2">
-                <div className="text-sm font-medium">Hoặc upload từ máy</div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="text-sm"
-                    id="file-banner"
-                  />
                   <Button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        if (!channel?._id) return;
-                        const el = document.getElementById(
-                          "file-banner"
-                        ) as HTMLInputElement | null;
-                        const file = el?.files?.[0];
-                        if (!file) {
-                          toast.error("Chưa chọn file");
-                          return;
-                        }
-                        const fd = new FormData();
-                        fd.append("banner", file);
-                        const res = await api.post(
-                          `/channels/${channel._id}/banner`,
-                          fd
-                        );
-                        const data = res.data?.data ?? res.data;
-                        if (data?.banner) {
-                          const path = String(data.banner);
-                          setChannel({ ...(channel as Channel), banner: path });
-                          toast.success("Đã upload banner");
-                        }
-                      } catch (e: unknown) {
-                        const msg =
-                          (e as { response?: { data?: { message?: string } } })
-                            .response?.data?.message || "Upload thất bại";
-                        toast.error(msg);
-                      }
-                    }}
+                    variant="outline"
+                    onClick={() => setScheduleOpen(false)}
                   >
-                    Upload
+                    Đóng
                   </Button>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-        <Card className="mt-6">
-          <CardContent className="p-6 space-y-3">
-            <div className="text-lg font-medium">Giới thiệu</div>
-            <div className="text-sm text-muted-foreground">
-              {channel.description || "Chưa có mô tả"}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {channel.tags?.map((t) => (
-                <Badge key={t} variant="secondary">
-                  #{t}
-                </Badge>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Users className="size-4" />
-                Followers
-              </div>
-              <div className="text-2xl font-semibold">{channel.followers}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Eye className="size-4" />
-                Views
-              </div>
-              <div className="text-2xl font-semibold">{channel.totalViews}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <UserIcon className="size-4" />
-                Trạng thái
-              </div>
-              <div className="text-2xl font-semibold">
-                {user?.role === "creator" ? "Streamer" : "User"}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-        <Card className="mt-6">
-          <CardContent className="p-6 space-y-3">
-            <div className="text-lg font-medium">Bài viết</div>
-            <div className="space-y-2">
-              <Textarea
-                value={postText}
-                onChange={(e) => setPostText(e.target.value)}
-                placeholder="Chia sẻ điều gì đó..."
-              />
-              <div className="flex items-center gap-2">
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  className="hidden"
-                  onChange={onSelectImages}
-                  id="post-images"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-8"
-                  onClick={() => {
-                    const el = document.getElementById(
-                      "post-images"
-                    ) as HTMLInputElement | null;
-                    if (el) {
-                      el.value = "";
-                      el.click();
-                    }
-                  }}
-                >
-                  <ImagePlus className="size-4 mr-1" />
-                  Ảnh
-                </Button>
-                <input
-                  type="file"
-                  multiple
-                  accept="video/*"
-                  className="hidden"
-                  onChange={onSelectVideos}
-                  id="post-videos"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-8"
-                  onClick={() => {
-                    const el = document.getElementById(
-                      "post-videos"
-                    ) as HTMLInputElement | null;
-                    if (el) {
-                      el.value = "";
-                      el.click();
-                    }
-                  }}
-                >
-                  <ImagePlus className="size-4 mr-1" />
-                  Video
-                </Button>
-                <select
-                  value={postVisibility}
-                  onChange={(e) =>
-                    setPostVisibility(e.target.value as "public" | "private")
-                  }
-                  className="h-8 rounded-md border bg-background px-2 text-sm"
-                >
-                  <option value="public">Công khai</option>
-                  <option value="private">Chỉ hội viên</option>
-                </select>
-                <Button
-                  type="button"
-                  className="h-8"
-                  onClick={submitPost}
-                  disabled={
-                    posting ||
-                    (!postText.trim() &&
-                      imageFiles.length === 0 &&
-                      videoFiles.length === 0)
-                  }
-                >
-                  <Send className="size-4 mr-1" />
-                  Đăng
-                </Button>
-              </div>
-              {imagePreviews.length ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {imagePreviews.map((src, i) => (
-                    <div
-                      key={i}
-                      className="relative rounded overflow-hidden border"
-                      style={{ aspectRatio: "4/3" }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={src}
-                        alt="preview"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {videoPreviews.length ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {videoPreviews.map((src, i) => (
-                    <div
-                      key={i}
-                      className="relative rounded overflow-hidden border"
-                      style={{ aspectRatio: "16/9" }}
-                    >
-                      <video
-                        src={src}
-                        controls
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-            <div className="space-y-3">
-              {posts.map((p) => (
-                <div key={p.id} className="rounded border p-3 space-y-2">
+              </CardContent>
+            </Card>
+          ) : null}
+          {showAvatarEditor ? (
+            <Card className="mt-4">
+              <CardContent className="p-4 space-y-3">
+                <div className="text-sm font-medium">Upload avatar từ máy</div>
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">Hoặc upload từ máy</div>
                   <div className="flex items-center gap-2">
-                    <Avatar className="size-8">
-                      {p.author.avatar ? (
-                        <AvatarImage alt="" src={p.author.avatar} />
-                      ) : null}
-                      <AvatarFallback>
-                        {p.author.username.slice(0, 1).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="text-sm font-medium">
-                      {p.author.username}
-                    </div>
-                    <div className="text-xs text-muted-foreground ml-auto">
-                      {new Date(p.createdAt).toLocaleString("vi-VN")}
-                    </div>
-                  </div>
-                  <div className="text-sm whitespace-pre-wrap">{p.content}</div>
-                  {p.images.length ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {p.images.map((src, i) => (
-                        <div
-                          key={i}
-                          className="relative rounded overflow-hidden border"
-                          style={{ aspectRatio: "4/3" }}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={src}
-                            alt="post"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                  {p.videos.length ? (
-                    <div className="grid grid-cols-1 gap-2">
-                      {p.videos.map((src, i) => (
-                        <div
-                          key={i}
-                          className="relative rounded overflow-hidden border"
-                          style={{ aspectRatio: "16/9" }}
-                        >
-                          <video
-                            src={src}
-                            controls
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="px-2 py-1 rounded bg-muted">
-                      {p.likes} lượt thích
-                    </span>
-                    <span className="px-2 py-1 rounded bg-muted">
-                      {p.comments.length} bình luận
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="text-sm"
+                      id="file-avatar"
+                    />
                     <Button
                       type="button"
-                      variant="outline"
-                      className="h-8"
-                      onClick={() => toggleLike(p.id)}
-                    >
-                      <ThumbsUp className="size-4 mr-1" />
-                      {p.liked ? "Bỏ thích" : "Thích"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-8"
-                      onClick={() =>
-                        setShowComments((prev) => ({
-                          ...prev,
-                          [p.id]: !prev[p.id],
-                        }))
-                      }
-                    >
-                      <MessageCircle className="size-4 mr-1" />
-                      Bình luận
-                    </Button>
-                    <Button type="button" variant="outline" className="h-8">
-                      <Share2 className="size-4 mr-1" />
-                      Chia sẻ
-                    </Button>
-                  </div>
-                  {showComments[p.id] ? (
-                    <div className="space-y-2">
-                      {p.comments.map((c) => (
-                        <div key={c.id} className="flex items-start gap-2">
-                          <Avatar className="size-6">
-                            {c.user.avatar ? (
-                              <AvatarImage alt="" src={c.user.avatar} />
-                            ) : null}
-                            <AvatarFallback>
-                              {c.user.username.slice(0, 1).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1">
-                            <div className="text-xs font-medium">
-                              {c.user.username}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {new Date(c.createdAt).toLocaleString("vi-VN")}
-                            </div>
-                            <div className="text-sm">{c.text}</div>
-                          </div>
-                        </div>
-                      ))}
-                      <div className="grid grid-cols-[1fr_auto] gap-2">
-                        <input
-                          value={commentTexts[p.id] || ""}
-                          onChange={(e) =>
-                            setCommentTexts((prev) => ({
-                              ...prev,
-                              [p.id]: e.target.value,
-                            }))
+                      onClick={async () => {
+                        try {
+                          const el = document.getElementById(
+                            "file-avatar"
+                          ) as HTMLInputElement | null;
+                          const file = el?.files?.[0];
+                          if (!file) {
+                            toast.error("Chưa chọn file");
+                            return;
                           }
-                          placeholder="Viết bình luận"
-                          className="h-9 rounded-md border bg-background px-3 text-sm"
+                          const fd = new FormData();
+                          fd.append("avatar", file);
+                          const res = await api.post("/users/avatar", fd);
+                          const data = res.data?.data ?? res.data;
+                          if (data?.avatar) {
+                            const path = String(data.avatar);
+                            setAvatarPreview(path);
+                            useUserStore.getState().setUser({
+                              id: user!.id,
+                              username: user!.username,
+                              role: user!.role,
+                              avatar: path,
+                            });
+                            toast.success("Đã upload avatar");
+                          }
+                        } catch (e: unknown) {
+                          const msg =
+                            (
+                              e as {
+                                response?: { data?: { message?: string } };
+                              }
+                            ).response?.data?.message || "Upload thất bại";
+                          toast.error(msg);
+                        }
+                      }}
+                    >
+                      Upload
+                    </Button>
+                  </div>
+                </div>
+                {avatarPreview ? (
+                  <div className="mt-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={avatarPreview}
+                      alt="avatar preview"
+                      className="max-w-40 rounded-md"
+                    />
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+          {showBannerEditor ? (
+            <Card className="mt-4">
+              <CardContent className="p-4 space-y-3">
+                <div className="text-sm font-medium">
+                  Upload banner kênh từ máy
+                </div>
+                <div className="space-y-2">
+                  <div className="text-sm font-medium">Hoặc upload từ máy</div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="text-sm"
+                      id="file-banner"
+                    />
+                    <Button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          if (!channel?._id) return;
+                          const el = document.getElementById(
+                            "file-banner"
+                          ) as HTMLInputElement | null;
+                          const file = el?.files?.[0];
+                          if (!file) {
+                            toast.error("Chưa chọn file");
+                            return;
+                          }
+                          const fd = new FormData();
+                          fd.append("banner", file);
+                          const res = await api.post(
+                            `/channels/${channel._id}/banner`,
+                            fd
+                          );
+                          const data = res.data?.data ?? res.data;
+                          if (data?.banner) {
+                            const path = String(data.banner);
+                            setChannel({
+                              ...(channel as Channel),
+                              banner: path,
+                            });
+                            toast.success("Đã upload banner");
+                          }
+                        } catch (e: unknown) {
+                          const msg =
+                            (
+                              e as {
+                                response?: { data?: { message?: string } };
+                              }
+                            ).response?.data?.message || "Upload thất bại";
+                          toast.error(msg);
+                        }
+                      }}
+                    >
+                      Upload
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+          <Card className="mt-6">
+            <CardContent className="p-6 space-y-3">
+              <div className="text-lg font-medium">Giới thiệu</div>
+              <div className="text-sm text-muted-foreground">
+                {channel.description || "Chưa có mô tả"}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {channel.tags?.map((t) => (
+                  <Badge key={t} variant="secondary">
+                    #{t}
+                  </Badge>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="size-4" />
+                  Followers
+                </div>
+                <div className="text-2xl font-semibold">
+                  {channel.followers}
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Eye className="size-4" />
+                  Views
+                </div>
+                <div className="text-2xl font-semibold">
+                  {channel.totalViews}
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <UserIcon className="size-4" />
+                  Trạng thái
+                </div>
+                <div className="text-2xl font-semibold">
+                  {user?.role === "creator" ? "Streamer" : "User"}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          <Card className="mt-6">
+            <CardContent className="p-6 space-y-3">
+              <div className="text-lg font-medium">Bài viết</div>
+              <div className="space-y-2">
+                <Textarea
+                  value={postText}
+                  onChange={(e) => setPostText(e.target.value)}
+                  placeholder="Chia sẻ điều gì đó..."
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*"
+                    className="hidden"
+                    onChange={onSelectImages}
+                    id="post-images"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() => {
+                      const el = document.getElementById(
+                        "post-images"
+                      ) as HTMLInputElement | null;
+                      if (el) {
+                        el.value = "";
+                        el.click();
+                      }
+                    }}
+                  >
+                    <ImagePlus className="size-4 mr-1" />
+                    Ảnh
+                  </Button>
+                  <input
+                    type="file"
+                    multiple
+                    accept="video/*"
+                    className="hidden"
+                    onChange={onSelectVideos}
+                    id="post-videos"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() => {
+                      const el = document.getElementById(
+                        "post-videos"
+                      ) as HTMLInputElement | null;
+                      if (el) {
+                        el.value = "";
+                        el.click();
+                      }
+                    }}
+                  >
+                    <ImagePlus className="size-4 mr-1" />
+                    Video
+                  </Button>
+                  <select
+                    value={postVisibility}
+                    onChange={(e) =>
+                      setPostVisibility(e.target.value as "public" | "private")
+                    }
+                    className="h-8 rounded-md border bg-background px-2 text-sm"
+                  >
+                    <option value="public">Công khai</option>
+                    <option value="private">Chỉ hội viên</option>
+                  </select>
+                  <Button
+                    type="button"
+                    className="h-8"
+                    onClick={submitPost}
+                    disabled={
+                      posting ||
+                      (!postText.trim() &&
+                        imageFiles.length === 0 &&
+                        videoFiles.length === 0)
+                    }
+                  >
+                    <Send className="size-4 mr-1" />
+                    Đăng
+                  </Button>
+                </div>
+                {imagePreviews.length ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {imagePreviews.map((src, i) => (
+                      <div
+                        key={i}
+                        className="relative rounded overflow-hidden border"
+                        style={{ aspectRatio: "4/3" }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt="preview"
+                          className="w-full h-full object-cover"
                         />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="h-8"
-                          onClick={() => submitComment(p.id)}
-                        >
-                          Gửi
-                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {videoPreviews.length ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {videoPreviews.map((src, i) => (
+                      <div
+                        key={i}
+                        className="relative rounded overflow-hidden border"
+                        style={{ aspectRatio: "16/9" }}
+                      >
+                        <video
+                          src={src}
+                          controls
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <div className="space-y-3">
+                {posts.map((p) => (
+                  <div key={p.id} className="rounded border p-3 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Avatar className="size-8">
+                        {p.author.avatar ? (
+                          <AvatarImage alt="" src={p.author.avatar} />
+                        ) : null}
+                        <AvatarFallback>
+                          {p.author.username.slice(0, 1).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="text-sm font-medium">
+                        {p.author.username}
+                      </div>
+                      <div className="text-xs text-muted-foreground ml-auto">
+                        {new Date(p.createdAt).toLocaleString("vi-VN")}
                       </div>
                     </div>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                    <div className="text-sm whitespace-pre-wrap">
+                      {p.content}
+                    </div>
+                    {p.images.length ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        {p.images.map((src, i) => (
+                          <div
+                            key={i}
+                            className="relative rounded overflow-hidden border"
+                            style={{ aspectRatio: "4/3" }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={src}
+                              alt="post"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {p.videos.length ? (
+                      <div className="grid grid-cols-1 gap-2">
+                        {p.videos.map((src, i) => (
+                          <div
+                            key={i}
+                            className="relative rounded overflow-hidden border"
+                            style={{ aspectRatio: "16/9" }}
+                          >
+                            <video
+                              src={src}
+                              controls
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="px-2 py-1 rounded bg-muted">
+                        {p.likes} lượt thích
+                      </span>
+                      <span className="px-2 py-1 rounded bg-muted">
+                        {p.comments.length} bình luận
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() => toggleLike(p.id)}
+                      >
+                        <ThumbsUp className="size-4 mr-1" />
+                        {p.liked ? "Bỏ thích" : "Thích"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() => {
+                          setEditingPostId(p.id);
+                          setEditText(p.content);
+                          setEditVisibility("public");
+                        }}
+                      >
+                        Sửa bài viết
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() =>
+                          setShowComments((prev) => ({
+                            ...prev,
+                            [p.id]: !prev[p.id],
+                          }))
+                        }
+                      >
+                        <MessageCircle className="size-4 mr-1" />
+                        Bình luận
+                      </Button>
+                      <Button type="button" variant="outline" className="h-8">
+                        <Share2 className="size-4 mr-1" />
+                        Chia sẻ
+                      </Button>
+                    </div>
+                    {showComments[p.id] ? (
+                      <div className="space-y-2">
+                        {p.comments.map((c) => (
+                          <div key={c.id} className="flex items-start gap-2">
+                            <Avatar className="size-6">
+                              {c.user.avatar ? (
+                                <AvatarImage alt="" src={c.user.avatar} />
+                              ) : null}
+                              <AvatarFallback>
+                                {c.user.username.slice(0, 1).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1">
+                              <div className="text-xs font-medium">
+                                {c.user.username}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {new Date(c.createdAt).toLocaleString("vi-VN")}
+                              </div>
+                              <div className="text-sm">{c.text}</div>
+                            </div>
+                          </div>
+                        ))}
+                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                          <input
+                            value={commentTexts[p.id] || ""}
+                            onChange={(e) =>
+                              setCommentTexts((prev) => ({
+                                ...prev,
+                                [p.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Viết bình luận"
+                            className="h-9 rounded-md border bg-background px-3 text-sm"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-8"
+                            onClick={() => submitComment(p.id)}
+                          >
+                            Gửi
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
-    </div>
+      {editingPostId ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setEditingPostId(null)}
+          />
+          <Card className="relative z-10 w-full max-w-lg">
+            <CardContent className="p-4 space-y-3">
+              <div className="text-lg font-semibold">Sửa bài viết</div>
+              <textarea
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+                className="w-full h-32 rounded-md border p-2 text-sm"
+              />
+              <div className="flex items-center gap-2">
+                <span className="text-sm">Chế độ</span>
+                <select
+                  value={editVisibility}
+                  onChange={(e) =>
+                    setEditVisibility(
+                      e.target.value === "private" ? "private" : "public"
+                    )
+                  }
+                  className="h-8 rounded-md border px-2 text-sm"
+                >
+                  <option value="public">Public</option>
+                  <option value="private">Private (Subscribers)</option>
+                </select>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => setEditingPostId(null)}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="button"
+                  className="h-8"
+                  onClick={async () => {
+                    try {
+                      const id = editingPostId!;
+                      const res = await api.put(`/posts/${id}`, {
+                        text: editText,
+                        visibility: editVisibility,
+                      });
+                      const saved = res.data?.data ?? res.data;
+                      setPosts((prev) =>
+                        prev.map((pp) =>
+                          pp.id === id
+                            ? {
+                                ...pp,
+                                content: saved?.text || editText,
+                                createdAt: pp.createdAt,
+                              }
+                            : pp
+                        )
+                      );
+                      setEditingPostId(null);
+                    } catch {}
+                  }}
+                >
+                  Lưu
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+    </>
   );
 }
