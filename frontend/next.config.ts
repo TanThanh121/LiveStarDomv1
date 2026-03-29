@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   images: {
     remotePatterns: [
       {
@@ -18,6 +19,12 @@ const nextConfig: NextConfig = {
         hostname: "images.unsplash.com",
         pathname: "/**",
       },
+      // Them domain/IP VPS cua ban vao day sau khi deploy
+      // {
+      //   protocol: "http",
+      //   hostname: "103.xxx.xxx.xxx",
+      //   pathname: "/**",
+      // },
     ],
   },
 };
