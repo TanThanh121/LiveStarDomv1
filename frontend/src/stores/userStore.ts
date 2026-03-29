@@ -5,6 +5,8 @@ interface User {
   username: string;
   role: string;
   avatar?: string | null;
+  isStreamer?: boolean;
+  streamKey?: string;
 }
 
 interface UserState {

@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react";
 import { useSocket } from "@/hooks/useSocket";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
+import type { Message } from "@/types";
 type ChatMsg = {
   id: string;
   text: string;
@@ -51,7 +52,7 @@ export default function ChatBox({
   type UserItem = {
     id: string;
     username: string;
-    role: "vip" | "viewer";
+    role: "vip" | "viewer" | "mod" | "streamer";
     avatar?: string;
   };
   const users = useMemo<UserItem[]>(() => {

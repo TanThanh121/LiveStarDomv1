@@ -19,6 +19,7 @@ build-backend:
     - docker push $IMAGE_BACKEND:latest
   only:
     - main
+    - dev
 
 build-frontend:
   stage: build
@@ -37,6 +38,7 @@ build-frontend:
     - docker push $IMAGE_FRONTEND:latest
   only:
     - main
+    - dev
 
 # ---- DEPLOY ----
 deploy:
@@ -58,6 +60,7 @@ deploy:
       "
   only:
     - main
+    - dev
   needs:
     - build-backend
     - build-frontend
