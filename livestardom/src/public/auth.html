@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auth - Livestardom</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main class="container">
+      <h1>Auth</h1>
+      <div class="card">
+        <h2>Đăng ký</h2>
+        <label>Username</label>
+        <input id="reg-username" placeholder="vd: testfinal" />
+        <label>Email</label>
+        <input id="reg-email" placeholder="vd: test@example.com" />
+        <label>Password</label>
+        <input id="reg-password" type="password" placeholder="Secret123!" />
+        <button id="btn-register" class="primary">Đăng ký</button>
+        <pre id="out-register"></pre>
+      </div>
+
+      <div class="card">
+        <h2>Đăng nhập</h2>
+        <label>Email</label>
+        <input id="login-email" placeholder="vd: test@example.com" />
+        <label>Password</label>
+        <input id="login-password" type="password" placeholder="Secret123!" />
+        <button id="btn-login" class="primary">Đăng nhập</button>
+        <pre id="out-login"></pre>
+      </div>
+    </main>
+    <script src="/common.js"></script>
+    <script src="/utils.js"></script>
+    <script src="/auth.js"></script>
+    <script>renderNav('auth');</script>
+  </body>
+  </html>

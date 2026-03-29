@@ -1,29 +1,56 @@
-# LIVESTARDOM
+# Streaming App Backend
 
-🎮 **STREAM WEB (Twitch-like)**
+Backend cho ứng dụng streaming sử dụng Node.js, Express.js và MongoDB.
 
-## LEVEL 1: CƠ BẢN
+## Cấu trúc Project
 
-### Milestone
+```
+streaming-app-backend/
+├── src/
+│   ├── config/
+│   │   └── database.js          # Cấu hình kết nối MongoDB
+│   ├── controllers/
+│   │   ├── authController.js    # Controller xử lý authentication
+│   │   ├── userController.js    # Controller xử lý user
+│   │   ├── channelController.js # Controller xử lý channel
+│   │   ├── streamController.js  # Controller xử lý stream
+│   │   └── followController.js  # Controller xử lý follow
+│   ├── models/
+│   │   ├── User.js             # Model User
+│   │   ├── Channel.js          # Model Channel
+│   │   ├── Stream.js           # Model Stream
+│   │   └── Follow.js           # Model Follow
+│   ├── routes/
+│   │   ├── auth.js             # Routes authentication
+│   │   ├── users.js            # Routes user
+│   │   ├── channels.js         # Routes channel
+│   │   ├── streams.js          # Routes stream
+│   │   └── follows.js          # Routes follow
+│   ├── middleware/             # Middleware (auth, validation, etc.)
+│   └── server.js               # File server chính
+├── .env.example                # File cấu hình môi trường mẫu
+├── package.json                # Dependencies và scripts
+└── README.md                   # Tài liệu project
+```
 
-- **Channel pages với basic info**  
-  Trang kênh streamer với thông tin cơ bản và lịch stream.
+## Phase 1 Features
 
-- **Simple chat room**  
-  Chat room cơ bản cho mỗi stream, cho phép viewer trò chuyện trực tiếp.
+- **Channel pages**: Trang kênh streamer với thông tin, lịch stream
+- **Simple chat room**: Chat room cơ bản cho mỗi stream
+- **User profiles**: Profile streamer và viewer
+- **Stream discovery/browse page**: Trang khám phá các stream đang live
+- **Basic video embed**: Nhúng video stream vào trang web
+- **Follow system**: Follow streamer yêu thích
 
-- **User profiles**  
-  Trang hồ sơ cho cả streamer và viewer, hiển thị thông tin cá nhân và hoạt động.
+## Cài đặt
 
-- **Stream discovery/browse page**  
-  Trang khám phá các stream đang live, giúp người dùng dễ dàng tìm kiếm và lựa chọn stream yêu thích.
+1. Copy file .env.example thành .env và cấu hình các biến môi trường
+2. Cài đặt dependencies: `npm install`
+3. Chạy server: `npm run dev`
 
-- **Basic video embed**  
-  Nhúng video stream vào trang web, hỗ trợ xem trực tiếp trên nền tảng.
+## Công nghệ sử dụng
 
-- **Follow system**  
-  Hệ thống theo dõi streamer yêu thích, nhận thông báo khi streamer lên sóng.
-
----
-
-> LIVESTARDOM hướng tới xây dựng một nền tảng stream cơ bản, dễ sử dụng, lấy cảm hứng từ Twitch, phù hợp cho cả streamer và viewer Việt Nam.
+- **Backend**: Node.js, Express.js
+- **Database**: MongoDB với Mongoose
+- **Authentication**: JWT
+- **Real-time**: Socket.io (cho chat)

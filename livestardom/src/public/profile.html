@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Profile - Livestardom</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header></header>
+    <main class="container">
+      <h1>Profile</h1>
+      <div class="card">
+        <p>Lấy thông tin profile của người dùng hiện tại.</p>
+        <button id="btn-profile" class="primary">Tải profile</button>
+        <pre id="out-profile"></pre>
+      </div>
+      <div class="card">
+        <p>Quản lý stream cho streamer.</p>
+        <div style="display:flex; gap:8px; margin-bottom:8px">
+          <button id="btn-become" class="primary">Bật chế độ streamer</button>
+          <button id="btn-rotate">Tạo/Đổi stream key</button>
+        </div>
+        <div id="stream-info"></div>
+        <div style="margin-top:8px; color:#666">
+          Server: rtmp://localhost:1935/live<br/>
+          Stream Key: dùng key hiển thị ở trên
+        </div>
+      </div>
+      <div class="card">
+        <p>Upload avatar</p>
+        <input id="inp-avatar" type="file" accept="image/*" />
+        <button id="btn-upload" class="primary">Upload</button>
+        <div style="margin-top:8px">
+          <img id="avatar-preview" style="max-width:160px;border-radius:8px" />
+        </div>
+        <pre id="out-upload"></pre>
+      </div>
+    </main>
+    <script src="/common.js"></script>
+    <script src="/utils.js"></script>
+    <script src="/profile.js"></script>
+    <script>renderNav('profile');</script>
+  </body>
+  </html>
